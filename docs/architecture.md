@@ -455,7 +455,9 @@ Buses tell the same story, louder. In the base game every bus but the late elect
 
 Three things to tune in real games. The road ramp is 16-20 years as shipped, so the fall runs half a truck's life or more and may be too slow (`expectation.rampScale`). A gap of roughly 1.3 to 0.95 between new and old trucks may be too strong once Fleet Manager's ageing costs sit on top. And an old bus at 0.6x is likely too harsh, so the passenger cap and floor want a look first.
 
-It's a projection, not proof. It runs on the base game's own average-speed curve, realism 0.75 as shipped, and the balanced costs. The fare rate per metre is common to every truck, so it cancels.
+The projection runs on the base game's own average-speed curve, realism 0.75 as shipped, and the balanced costs. The fare rate per metre is common to every truck, so it cancels.
+
+It holds in game. On TestMod2 moved to 1930, nine 40 km/h trucks lift line profit 39% a year with the mod and 14% in the base game, and pay back in about 2 years against about 20 (`tools/e2e TestMod2 12 --arms fleetold,fleetnew,basefleetold,basefleetnew`).
 
 ## With Fleet Manager
 
