@@ -216,6 +216,52 @@ local function trackEnds(entity)
 	return ends
 end
 
+-- A train part for `modelId`, laid out like the shipped vehicle_util.makePart (gui.zip
+-- gui/line_vehicle_mgmt/vehicle_util.tl:8-28).
+local function makePart(modelId)
+	local part = api.type.TransportVehiclePart.new()
+	part.part.modelId = modelId
+	local tv = api.res.modelRep.get(modelId).metadata.transportVehicle
+	local loads = {}
+	for _ in ipairs(tv.compartments) do
+		local lc = api.type.LoadConfig.new()
+		lc.loadConfigIndex = 0
+		loads[#loads + 1] = lc
+	end
+	part.part.reversed = false
+	part.part.compartment2loadConfig = loads
+	return part
+end
+
+-- Rail models on sale this year: powered ones that carry passengers, powered ones that carry nothing, and
+-- unpowered passenger cars.
+local function railModels(year)
+	local unit, loco, car
+	for id in pairs(api.res.modelRep.getAll()) do
+		pcall(function()
+			local md = api.res.modelRep.get(id).metadata
+			local tv, rail = md.transportVehicle, md.railVehicle
+			if not (tv and rail) or md.availability.yearFrom > year or (md.availability.yearTo ~= 0 and md.availability.yearTo < year) then
+				return
+			end
+			local passengers = false
+			for i = 1, #tv.compartments do
+				for j = 1, #tv.compartments[i].loadConfigs do
+					local inc = tv.compartments[i].loadConfigs[j].cargoEntry.cargoTypeSet.cargoClassesIncluded
+					for k = 1, #inc do
+						if tostring(inc[k]) == "PASSENGERS" then passengers = true end
+					end
+				end
+			end
+			local powered = #rail.engines > 0
+			if powered and passengers then unit = unit or id
+			elseif powered then loco = loco or id
+			elseif passengers then car = car or id end
+		end)
+	end
+	return unit, loco, car
+end
+
 -- Modules for a modular rail station from the station's own template script, the call the build menu makes
 -- (stations/rail.zip rail/modular_station/modular_station.script.lua createTemplateFn). The script defines a global
 -- data(), so the harness's is put back after.
@@ -321,6 +367,19 @@ function scenario.start(name)
 				next()
 			end)
 		end },
+		{ "depot south of A", function(next)
+			return construction(DEPOT, -500, -1100, function(e) keep("depot", e) next() end)
+		end },
+		{ "track depot to A", function(next)
+			local from, to = found.depot and endAlong(found.depot, 1), found.a and endAlong(found.a, -1)
+			if not (from and to) then
+				return "skipped, no depot or station end"
+			end
+			return track(from.n, to.n, function(success)
+				say("track depot to A built=" .. tostring(success))
+				next()
+			end)
+		end },
 		{ "line A-B", function(next)
 			local ca = found.a and api.engine.getComponent(found.a, api.type.ComponentType.CONSTRUCTION)
 			local cb = found.b and api.engine.getComponent(found.b, api.type.ComponentType.CONSTRUCTION)
@@ -344,6 +403,40 @@ function scenario.start(name)
 				next()
 			end)
 			return "sent"
+		end },
+		{ "train", function(next)
+			local depotComp = found.depot and api.engine.getComponent(found.depot, api.type.ComponentType.CONSTRUCTION)
+			local depot = depotComp and depotComp.depots[1]
+			if not (depot and found.line) then
+				return "skipped, no depot or line"
+			end
+			local unit, loco, car = railModels(api.engine.util.getYear())
+			local parts = unit and { makePart(unit) } or (loco and car and { makePart(loco), makePart(car) }) or nil
+			if parts == nil then
+				return ("skipped, no rail models unit=%s loco=%s car=%s"):format(tostring(unit), tostring(loco), tostring(car))
+			end
+			local cfg = api.type.TransportVehicleConfig.new()
+			cfg.vehicles = parts
+			cfg.vehicleGroups = { #parts }
+			api.cmd.sendCommand(api.cmd.makeVehicleBuyCmd(api.engine.util.getPlayer(), depot, cfg), function(res, success)
+				found.train = success and res.resultVehicleEntity or nil
+				say(("train bought=%s entity=%s parts=%d"):format(tostring(success), tostring(found.train), #parts))
+				if found.train then
+					api.cmd.sendCommand(api.cmd.makeVehicleSetLineCmd(found.train, found.line, 0), function(_r, ok)
+						say("train set on line=" .. tostring(ok))
+						next()
+					end)
+				else
+					next()
+				end
+			end)
+			return ("sent unit=%s loco=%s car=%s"):format(tostring(unit), tostring(loco), tostring(car))
+		end },
+		{ "check train", function(next)
+			local tv = found.train and api.engine.getComponent(found.train, api.type.ComponentType.TRANSPORT_VEHICLE)
+			say(("train line=%s state=%s"):format(tostring(tv and tv.line), tostring(tv and tv.state)))
+			next()
+			return "checked"
 		end },
 	}
 	local step = 0
