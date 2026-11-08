@@ -4,10 +4,13 @@
 -- tools/relaunch drops a marker in the mod_presets userdata folder naming the save, `catinspace_load__<save>`.
 -- At the main menu this loads that save once, starts it, and deletes the marker. No marker, no effect.
 -- tools/e2e leaves `catinspace_e2e__<arm>__<months>__<save>` instead, and Speed Matters' dev_e2e.lua takes over the run.
+-- `catinspace_scenario__<name>` starts a new game for Speed Matters' dev_scenario.lua instead of loading a save.
 local TAG = "[SpeedMatters]"
 local MARKER = "catinspace_load__"
 local E2E_MARKER = "catinspace_e2e__"
 local E2E_MODULE = "catinspace_speed_matters_1::/speed_matters/dev_e2e.lua"
+local SCENARIO_MARKER = "catinspace_scenario__"
+local SCENARIO_MODULE = "catinspace_speed_matters_1::/speed_matters/dev_scenario.lua"
 local FOLDER = "mod_presets"
 
 local function say(s)
@@ -40,6 +43,20 @@ local function startE2e()
 			save = save:gsub("%.lua$", ""):gsub("%.preset$", "")
 			say(("e2e %s for %s game months on %s"):format(arm, years, save))
 			return require(E2E_MODULE).start(arm, tonumber(years), save)
+		end
+	end
+	return nil
+end
+
+-- The scenario runner for a marked new game, or nil when there is no scenario marker.
+local function startScenario()
+	for _, entry in ipairs(app.getAllUserdata(FOLDER)) do
+		local name = entry:match("^" .. SCENARIO_MARKER .. "(.+)$")
+		if name ~= nil then
+			app.removeUserdata(FOLDER, entry)
+			name = name:gsub("%.lua$", ""):gsub("%.preset$", "")
+			say("scenario " .. name)
+			return require(SCENARIO_MODULE).start(name)
 		end
 	end
 	return nil
@@ -90,6 +107,13 @@ local function update()
 			say("e2e start failed: " .. tostring(runner))
 		elseif runner ~= nil then
 			e2e = runner
+			return
+		end
+		local okScenario, scenario = pcall(startScenario)
+		if not okScenario then
+			say("scenario start failed: " .. tostring(scenario))
+		elseif scenario ~= nil then
+			e2e = scenario
 			return
 		end
 		local ok, entry, save = pcall(markedSave)

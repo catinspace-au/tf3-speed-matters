@@ -15,6 +15,7 @@
         "speed_matters/delivery.lua",
         "speed_matters/dev_autoload.lua",
         "speed_matters/dev_e2e.lua",
+        "speed_matters/dev_scenario.lua",
         "speed_matters/erosion.lua",
         "speed_matters/fare.gs.lua",
         "speed_matters/fare.lua",
