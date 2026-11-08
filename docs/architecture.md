@@ -275,7 +275,7 @@ ref     = highest v in any year up to now, looked at every historyStepYears
 | `expectation.percentile` | 0.75 | centre of the band |
 | `expectation.band` | 0.15 | half-width, so the default band is 60-90% |
 | `expectation.floorWeight` | 1 | how many models the floor counts as |
-| `expectation.floorKmh.<carrier>` | road 10, tram 10, rail 30, water 10, air 90 | the floor, under each carrier's slowest base vehicle |
+| `expectation.floorKmh.<carrier>` | road 14, tram 18, rail 45, water 18, air 120 | the floor, just under each carrier's slowest base vehicle (16, 20, 50, 20, 135 km/h) |
 | `expectation.historyStepYears` | 0.25 | how finely "never falls" looks back |
 
 ## Which vehicles count
@@ -451,7 +451,7 @@ Mod controlled -> yes. Most trucks earn most at launch, 1.14-1.48x, and fade to 
 
 ![Earning power of each bus from launch to end of life, base game against mod controlled](img/modernise-bus.svg)
 
-Buses tell the same story, louder. In the base game every bus but the late electrics earns the same, 1.0x. Mod controlled, most new buses launch at 1.13-1.63x and an old one fades to 0.56-0.99x (0.62-0.69x before 1930, 1.03-1.24x for the 120 km/h buses), because the passenger curve swings wider (cap 2.0, floor 0.3 as shipped).
+Buses tell the same story, louder. In the base game every bus but the late electrics earns the same, 1.0x. Mod controlled, most new buses launch at 1.13-1.51x and an old one fades to 0.56-0.99x (0.62-0.69x before 1930, 1.03-1.24x for the 120 km/h buses), because the passenger curve swings wider (cap 2.0, floor 0.3 as shipped).
 
 Three things to tune in real games. The road ramp is 16-20 years as shipped, so the fall runs half a truck's life or more and may be too slow (`expectation.rampScale`). A gap of roughly 1.3 to 0.95 between new and old trucks may be too strong once Fleet Manager's ageing costs sit on top. And an old bus at 0.6x is likely too harsh, so the passenger cap and floor want a look first.
 

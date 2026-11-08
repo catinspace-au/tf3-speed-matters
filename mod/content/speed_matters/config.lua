@@ -80,13 +80,14 @@ return {
 		band = 0.15,
 		floorWeight = 1,
 		historyStepYears = 0.25,
-		-- Below the slowest base vehicle on each carrier, so the earliest one can still be on time.
+		-- Just below the slowest base vehicle on each carrier (16, 20, 50, 20 and 135 km/h), so the earliest one is on
+		-- time and a thin early market doesn't make every service early.
 		floorKmh = {
-			ROAD = 10,
-			TRAM = 10,
-			RAIL = 30,
-			WATER = 10,
-			AIR = 90,
+			ROAD = 14,
+			TRAM = 18,
+			RAIL = 45,
+			WATER = 18,
+			AIR = 120,
 		},
 	},
 
