@@ -267,4 +267,7 @@ Traps:
 - `proposal.constructionsToAdd[1] = c` edits a copy of a native list: the proposal goes out empty and "succeeds". Set the list whole.
 - The build callback is `(result, success, resultEntities)`. `result.resultEntities` is empty, the third argument holds the new entities.
 - `rawget`/`rawset` are nil in the script state.
+- Nested native records copy too: `cfg.vehicles[1].part.modelId = x` changes nothing. Read each level into a local, change it, set it back, then set the list whole (`cfg.vehicles = { vehicle }`).
+- `makeVehicleReplaceCmd` reports success but only applies when the vehicle next visits a depot, which a vehicle on a line may never do. To modernise at once, buy at the line's depot (`api.engine.util.vehicle.findBestLineAndDepotForVehicle` gives `{line, depot}`), `makeVehicleSetLineCmd` the new vehicle onto the line, and `makeVehicleSellCmd` the old one, as `gui/line_vehicle_mgmt/vehicle_react_util.tl:345-392` does. Measured 2026-11-08: nine trucks swapped on TestMod2 in one month.
+- `api.cmd.makeGameSetDateCmd(api.type.Date.new(year, 1, 1))` moves the calendar, which moves vehicle availability and the mod's expected norm.
 

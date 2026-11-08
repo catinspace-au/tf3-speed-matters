@@ -11,7 +11,7 @@ CSV, and prints each metric per month against the first run.
     tools/e2e TestMod2 3 --reps 2              A/A, the noise floor
     tools/e2e TestMod2 3 --arms mod,base       A/B
     tools/e2e TestMod2 1 --arms speed          game speed sweep, no months
-    tools/e2e TestMod2 8 --arms probe          every default on, takes loans, logs offers and legs
+    tools/e2e TestMod2 8 --arms probe          every default on, takes loans, logs legs
     tools/e2e TestMod2 3 --speedups 4,64       the same arm at two game speeds
 
 Arms: `mod` is the save's own mod options, `base` turns every feature to its
@@ -228,7 +228,9 @@ def main() -> int:
     args = parser.parse_args()
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
-    unknown = [a for a in arms if a not in ("mod", "base", "speed", "probe")]
+    known = ("mod", "base", "speed", "probe")
+    known += ("fleetold", "fleetnew", "basefleetold", "basefleetnew")
+    unknown = [a for a in arms if a not in known]
     if unknown or args.months < 1 or args.reps < 1:
         parser.error(f"bad arms {unknown}, or months/reps under 1")
     speedups = [int(s) for s in args.speedups.split(",") if s.strip()] or [None]

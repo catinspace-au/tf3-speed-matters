@@ -37,6 +37,14 @@ local ARMS = {
 	speed = { "inflation.erosion" },
 	-- Every default on, erosion and loan rates included: takes loans and logs offers and loans each month.
 	probe = {},
+	-- Modernising: both move the calendar to FLEET_YEAR. fleetnew replaces each road vehicle with the fastest one on
+	-- sale that carries what it carried, fleetold keeps the old fleet. Base twins switch the mod off.
+	fleetold = { "inflation.erosion" },
+	fleetnew = { "inflation.erosion" },
+	basefleetold = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.loans",
+		"inflation.flattenInfrastructureIndex", "inflation.removeRankCut", "vehicleCosts" },
+	basefleetnew = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.loans",
+		"inflation.flattenInfrastructureIndex", "inflation.removeRankCut", "vehicleCosts" },
 	base = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.loans",
 		"inflation.flattenInfrastructureIndex", "inflation.removeRankCut", "vehicleCosts" },
 }
@@ -191,6 +199,103 @@ local function stationParams()
 		out[#out + 1] = "modules=" .. n
 	end, api.type.ComponentType.CONSTRUCTION)
 	return #out > 0 and table.concat(out, " | ") or "no modular rail station"
+end
+
+local FLEET_YEAR = 1930
+
+local function speedOf(md)
+	for _, key in ipairs({ "landVehicle", "airVehicle", "waterVehicle" }) do
+		local v = md[key]
+		if v ~= nil and type(v.topSpeed) == "number" and v.topSpeed > 0 then
+			return v.topSpeed
+		end
+	end
+	return 0
+end
+
+local function cargoClasses(tv)
+	local set = {}
+	for i = 1, #tv.compartments do
+		for j = 1, #tv.compartments[i].loadConfigs do
+			local included = tv.compartments[i].loadConfigs[j].cargoEntry.cargoTypeSet.cargoClassesIncluded
+			for k = 1, #included do
+				set[included[k]] = true
+			end
+		end
+	end
+	return set
+end
+
+-- The fastest road model on sale in `year` that carries every cargo class `old` does, or nil.
+local function newestRoadModel(old, year)
+	local wanted = cargoClasses(api.res.modelRep.get(old).metadata.transportVehicle)
+	local best, bestSpeed = nil, 0
+	for id in pairs(api.res.modelRep.getAll()) do
+		local ok, md = pcall(function() return api.res.modelRep.get(id).metadata end)
+		local tv = ok and md and md.transportVehicle
+		if tv and md.roadVehicle ~= nil and md.availability.yearFrom <= year
+			and (md.availability.yearTo == 0 or md.availability.yearTo >= year) then
+			local have, covers = cargoClasses(tv), true
+			for class in pairs(wanted) do
+				covers = covers and have[class] == true
+			end
+			local speed = speedOf(md)
+			if covers and next(wanted) ~= nil and speed > bestSpeed then
+				best, bestSpeed = id, speed
+			end
+		end
+	end
+	return best, bestSpeed
+end
+
+-- Replaces every single-part road vehicle with the newest model that carries its cargo, keeping it on its line.
+local function modernise(year)
+	local done, skipped, parts = 0, 0, {}
+	api.engine.forEachEntityWithComponent(function(e)
+		local tv = component(e, "TRANSPORT_VEHICLE")
+		local cfg = tv and tv.transportVehicleConfig
+		if cfg == nil or #cfg.vehicles ~= 1 then
+			skipped = skipped + 1
+			return
+		end
+		local old = cfg.vehicles[1].part.modelId
+		local md = api.res.modelRep.get(old).metadata
+		if md.roadVehicle == nil then
+			skipped = skipped + 1
+			return
+		end
+		local new, speed = newestRoadModel(old, year)
+		if new == nil or new == old then
+			skipped = skipped + 1
+			return
+		end
+		-- A replace only applies at the next depot visit, so buy at the line's depot, put it on the line, sell the old
+		-- one, the way the vehicle window's clone does (gui.zip gui/line_vehicle_mgmt/vehicle_react_util.tl:345-392).
+		-- Native lists and records come back as copies, so each level is changed and set back whole.
+		local newCfg = api.type.TransportVehicleConfig.new(cfg)
+		local vehicle = newCfg.vehicles[1]
+		local part = vehicle.part
+		part.modelId = new
+		vehicle.part = part
+		vehicle.purchaseTime = gameTime()
+		newCfg.vehicles = { vehicle }
+		local pair = api.engine.util.vehicle.findBestLineAndDepotForVehicle(e)
+		local line, depot = pair[1], pair[2]
+		if not (depot and depot >= 0 and line and line >= 0) then
+			skipped = skipped + 1
+			return
+		end
+		api.cmd.sendCommand(api.cmd.makeVehicleBuyCmd(api.engine.util.getPlayer(), depot, newCfg), function(res, success)
+			say(("buy for %d model %d success=%s new=%s"):format(e, new, tostring(success), tostring(res.resultVehicleEntity)))
+			if success then
+				api.cmd.sendCommand(api.cmd.makeVehicleSetLineCmd(res.resultVehicleEntity, line, 0))
+				api.cmd.sendCommand(api.cmd.makeVehicleSellCmd({ e }))
+			end
+		end)
+		done = done + 1
+		parts[#parts + 1] = ("%d:%d->%d(%.0fkm/h)"):format(e, old, new, speed * 3.6)
+	end, api.type.ComponentType.TRANSPORT_VEHICLE)
+	return ("replaced %d skipped %d %s"):format(done, skipped, table.concat(parts, " "))
 end
 
 local function logbookNames(entity)
@@ -526,6 +631,15 @@ function e2e.start(armToken, months, save)
 			probe("loan take", function() return takeLoan(false) end)
 			probe("station params", stationParams)
 		end
+		if arm:match("fleet") then
+			probe("set date", function()
+				api.cmd.sendCommand(api.cmd.makeGameSetDateCmd(api.type.Date.new(FLEET_YEAR, 1, 1)))
+				return FLEET_YEAR
+			end)
+		end
+		if arm:match("fleetnew") then
+			probe("modernise", function() return modernise(FLEET_YEAR) end)
+		end
 		if arm == "speed" then
 			stage = "sweep"
 		else
@@ -548,6 +662,20 @@ function e2e.start(armToken, months, save)
 		month = month + 1
 		local m = snapshot(from, boundary)
 		say(("month=%d arm=%s %s"):format(month, arm, kv(m)))
+		if arm:match("fleet") then
+			probe("fleet month=" .. month, function()
+				local count = {}
+				api.engine.forEachEntityWithComponent(function(e)
+					local cfg = component(e, "TRANSPORT_VEHICLE").transportVehicleConfig
+					local id = cfg and cfg.vehicles[1] and cfg.vehicles[1].part.modelId or -1
+					count[id] = (count[id] or 0) + 1
+				end, api.type.ComponentType.TRANSPORT_VEHICLE)
+				local parts = {}
+				for id, n in pairs(count) do parts[#parts + 1] = ("%d:%d"):format(id, n) end
+				table.sort(parts)
+				return table.concat(parts, " ")
+			end)
+		end
 		if arm == "probe" then
 			probe("loans month=" .. month, loanLine)
 			if month == 7 then
