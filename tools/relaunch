@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Restart Transport Fever 3 on the staged build and load a test save, hands off.
+
+Quits a running game through the dev harness (mod/content/*/dev_autoload.lua),
+restages the mod, picks the newest MANUAL save whose name starts with the given
+prefix (never an autosave), leaves the harness a marker naming it, and relaunches
+through Steam. The save loads and runs at top speed. Needs the Steam launch option
+`--script <modId>::/<folder>/dev_autoload.lua` (docs/testing.md).
+
+    tools/relaunch TestMod2
+"""
+
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SKIP_PREFIXES = ("autosave_", "crash_", "exitsave_")
+MARKER = "function data()\n\treturn {}\nend\n"
+QUIT_TIMEOUT_S = 60
+
+
+def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run a command and capture its output as UTF-8."""
+    return subprocess.run(
+        cmd, capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
+
+
+def tf3_paths() -> dict[str, str]:
+    """Return TF3_APP_ID, TF3_LOCAL and TF3_SAVES as tools/tf3.conf resolves them."""
+    names = ("TF3_APP_ID", "TF3_LOCAL", "TF3_SAVES")
+    script = f'source "{ROOT / "tools/tf3.conf"}" && ' + " && ".join(
+        f'echo "${n}"' for n in names
+    )
+    out = subprocess.run(
+        ["bash", "-c", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
+    return dict(zip(names, out.stdout.splitlines(), strict=True))
+
+
+def game_running() -> bool:
+    """Return whether the TF3 process is up."""
+    return run(["pgrep", "-x", "TransportFever3"]).returncode == 0
+
+
+def newest_manual_save(saves: Path, prefix: str) -> str | None:
+    """Return the stem of the newest manual save starting with `prefix`, or None."""
+    candidates = [
+        p
+        for p in saves.glob("*.sav")
+        if p.stem.startswith(prefix) and not p.stem.startswith(SKIP_PREFIXES)
+    ]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda p: p.stat().st_mtime).stem
+
+
+def main() -> int:
+    """Quit, restage, mark the save, relaunch."""
+    if len(sys.argv) != 2:
+        print("usage: tools/relaunch <save name prefix>")
+        return 2
+    prefix = sys.argv[1]
+    paths = tf3_paths()
+    presets = Path(paths["TF3_LOCAL"]) / "mod_presets"
+    presets.mkdir(parents=True, exist_ok=True)
+
+    save = newest_manual_save(Path(paths["TF3_SAVES"]), prefix)
+    if save is None:
+        print(f"no manual save starting with {prefix!r} in {paths['TF3_SAVES']}")
+        return 1
+
+    if game_running():
+        (presets / "catinspace_quit.lua").write_text(
+            MARKER, encoding="utf-8", newline="\n"
+        )
+        deadline = time.monotonic() + QUIT_TIMEOUT_S
+        while game_running() and time.monotonic() < deadline:
+            time.sleep(1)
+        if game_running():
+            print(
+                f"TF3 still running after {QUIT_TIMEOUT_S}s: the harness did not quit it. Is dev_autoload in the launch options?"
+            )
+            return 1
+        print("quit TF3")
+
+    stage = subprocess.run(
+        [str(ROOT / "tools/stage")], encoding="utf-8", errors="replace"
+    )
+    if stage.returncode != 0:
+        return stage.returncode
+
+    for old in presets.glob("catinspace_load__*"):
+        old.unlink()
+    (presets / f"catinspace_load__{save}.lua").write_text(
+        MARKER, encoding="utf-8", newline="\n"
+    )
+
+    opener = shutil.which("open")
+    if opener is None:
+        print("open not found: tools/relaunch is macOS only")
+        return 1
+    subprocess.run(
+        [opener, f"steam://rungameid/{paths['TF3_APP_ID']}"],
+        check=True,
+        encoding="utf-8",
+    )
+    print(
+        f"launched, loading {save}. Wait with: hyperi-ai wait --cmd tools/loaded --timeout 30m"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

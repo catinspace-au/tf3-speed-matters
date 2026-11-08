@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Read this mod's lines out of the game log.
+#
+#   modlog           the most recent run of the mod
+#   modlog -f        follow live
+#   modlog -a        every line, all runs
+#   modlog -e        warnings and errors from anywhere, not just this mod
+#
+# A run is bounded by the mod's own first log line, NOT by the engine's
+# "Application startup". Starting a new game reloads mods without restarting
+# the app, so the startup marker goes stale while the mod output does not.
+set -euo pipefail
+
+source "$(dirname "$0")/tf3.conf"
+LOG="$TF3_LOG"
+TAG='\[SpeedMatters\]'
+
+[[ -f "$LOG" ]] || { echo "No log at $LOG -- has the game been launched?" >&2; exit 1; }
+
+case "${1:-}" in
+    -f) exec tail -f "$LOG" | grep --line-buffered -E "$TAG" ;;
+    -a) exec grep -E "$TAG" "$LOG" ;;
+    -e) exec grep -E ' - (WARNING|ERROR|FATAL) +- ' "$LOG" | tail -40 ;;
+esac
+
+# Default: the most recent run. Each save load fires runFn once on a "Load Game Pool" thread, so the run starts
+# at the last of those, taking in the mod lines from the minute before it. A lull in the logging is not a new run.
+mod_lines=$(grep -E "$TAG" "$LOG" || true)
+[[ -n "$mod_lines" ]] || { echo "(no mod output -- is the mod activated?)"; exit 0; }
+
+printf '%s\n' "$mod_lines" | python3 -c '
+import re, sys
+from datetime import datetime, timedelta
+lines = sys.stdin.read().splitlines()
+def stamp(line):
+    m = re.search(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})Z", line)
+    return datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S") if m else None
+anchor = max((i for i, l in enumerate(lines) if "Load Game Pool" in l and "runFn fired" in l), default=None)
+first = 0
+if anchor is not None and stamp(lines[anchor]):
+    floor = stamp(lines[anchor]) - timedelta(seconds=60)
+    first = anchor
+    while first > 0 and (stamp(lines[first - 1]) or floor) >= floor:
+        first -= 1
+print("\n".join(lines[first:]))
+'

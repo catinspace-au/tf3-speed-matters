@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Exits 0 once TF3 has loaded the version tools/stage last stamped, so a wait for the game needs nobody to say so.
+#
+#   hyperi-ai wait --cmd tools/loaded --timeout 30m     (backgrounded)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$(dirname "$0")/tf3.conf"
+LOG="$TF3_LOG"
+STAMP=$(sed -n 's/^return "\(.*\)"$/\1/p' "$ROOT/mod/content/speed_matters/build.lua")
+[ -n "$STAMP" ] || exit 2
+grep -qF "runFn fired, version $STAMP" "$LOG"

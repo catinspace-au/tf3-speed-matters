@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Run automated end-to-end economy runs of Transport Fever 3 and compare them.
+
+Each run restarts the game on the staged build and leaves the dev harness a
+`catinspace_e2e__<arm>__<months>__<save>` marker. mod/content/speed_matters/dev_e2e.lua
+then loads the save with that arm's mod options, logs one `e2e month=` line per
+game month and quits. This copies the game log per run, parses those lines into a
+CSV, and prints each metric per month against the first run.
+
+    tools/e2e TestMod2 1                       one mod-arm run, 1 game month
+    tools/e2e TestMod2 3 --reps 2              A/A, the noise floor
+    tools/e2e TestMod2 3 --arms mod,base       A/B
+    tools/e2e TestMod2 1 --arms speed          game speed sweep, no months
+
+Arms: `mod` is the save's own mod options, `base` turns every feature to its
+base-game choice. Idle cash erosion is off in both. `speed` measures each game
+speed and the debug simulation steps, logging `e2e sweep` and `e2e steps` lines.
+"""
+
+import argparse
+import csv
+import importlib.machinery
+import importlib.util
+import re
+import shutil
+import subprocess
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from types import ModuleType
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / ".hyperi-ai/tmp/e2e"
+MARKER_BODY = "function data()\n\treturn {}\nend\n"
+LOAD_ALLOWANCE_S = 10 * 60
+PER_GAME_MONTH_S = 90
+SPEED_SWEEP_S = 5 * 60
+START_TIMEOUT_S = 120
+POLL_S = 5
+E2E_LINE = re.compile(
+    r"\[SpeedMatters\] e2e (start|month=\d+|done|abort|sweep|steps|mod hub)\b(.*)$"
+)
+PAIR = re.compile(r"(\S+?)=(\S*)")
+
+
+def load_relaunch() -> ModuleType:
+    """Import tools/relaunch, which has no .py suffix, for its helpers."""
+    path = ROOT / "tools/relaunch"
+    loader = importlib.machinery.SourceFileLoader("relaunch", str(path))
+    spec = importlib.util.spec_from_loader("relaunch", loader)
+    if spec is None:
+        raise ImportError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+relaunch = load_relaunch()
+
+
+def wait_until(condition: Callable[[], bool], timeout_s: float) -> bool:
+    """Poll `condition()` every few seconds, returning whether it came true in time."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(POLL_S)
+    return condition()
+
+
+def quit_game(presets: Path) -> bool:
+    """Ask a running game to quit through the harness marker. Never kills it."""
+    if not relaunch.game_running():
+        return True
+    (presets / "catinspace_quit.lua").write_text(
+        MARKER_BODY, encoding="utf-8", newline="\n"
+    )
+    return wait_until(lambda: not relaunch.game_running(), relaunch.QUIT_TIMEOUT_S)
+
+
+def clear_markers(presets: Path) -> None:
+    """Remove harness markers left by an earlier run."""
+    for pattern in ("catinspace_load__*", "catinspace_e2e__*", "catinspace_quit*"):
+        for old in presets.glob(pattern):
+            old.unlink()
+
+
+def launch(app_id: str) -> None:
+    """Start the game through Steam, which adds the harness launch option."""
+    opener = shutil.which("open")
+    if opener is None:
+        raise SystemExit("open not found: tools/e2e is macOS only")
+    subprocess.run(
+        [opener, f"steam://rungameid/{app_id}"],
+        check=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def run_once(
+    paths: dict[str, str], save: str, arm: str, months: int, log_copy: Path
+) -> bool:
+    """Run one arm for `months` game months and copy its game log to `log_copy`.
+
+    Args:
+        paths: TF3 paths from tools/tf3.conf.
+        save: The manual save to load.
+        arm: `mod` or `base`.
+        months: Game months to run.
+        log_copy: Where the game log is copied once the game has quit.
+
+    Returns:
+        Whether the game quit on its own before the watchdog fired.
+    """
+    presets = Path(paths["TF3_LOCAL"]) / "mod_presets"
+    presets.mkdir(parents=True, exist_ok=True)
+    if not quit_game(presets):
+        raise SystemExit("TF3 did not quit through the harness marker, stopping")
+    clear_markers(presets)
+    marker = presets / f"catinspace_e2e__{arm}__{months}__{save}.lua"
+    marker.write_text(MARKER_BODY, encoding="utf-8", newline="\n")
+    launch(paths["TF3_APP_ID"])
+    started = time.monotonic()
+    if not wait_until(relaunch.game_running, START_TIMEOUT_S):
+        raise SystemExit(f"TF3 did not start within {START_TIMEOUT_S}s")
+    run_s = SPEED_SWEEP_S if arm == "speed" else months * PER_GAME_MONTH_S
+    budget = LOAD_ALLOWANCE_S + run_s
+    print(f"  {arm}: running, watchdog {budget // 60} min", flush=True)
+    clean = wait_until(lambda: not relaunch.game_running(), budget)
+    if not clean:
+        print(f"  {arm}: watchdog fired, asking TF3 to quit", flush=True)
+        if not quit_game(presets):
+            raise SystemExit("TF3 did not quit through the harness marker, stopping")
+    elapsed = time.monotonic() - started
+    shutil.copyfile(paths["TF3_LOG"], log_copy)
+    outcome = "done" if clean else "TIMED OUT"
+    print(f"  {arm}: {outcome} in {elapsed / 60:.1f} min, log {log_copy}")
+    return clean
+
+
+def parse_log(path: Path) -> tuple[list[dict[str, str]], list[str]]:
+    """Return the run's `e2e month=` rows and its other e2e lines."""
+    rows: list[dict[str, str]] = []
+    events: list[str] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        match = E2E_LINE.search(line)
+        if match is None:
+            continue
+        head, rest = match.group(1), match.group(2)
+        if not head.startswith("month="):
+            events.append(f"{head}{rest}")
+            continue
+        row = dict(PAIR.findall(f"{head}{rest}"))
+        rows.append(row)
+    return rows, events
+
+
+def write_csv(path: Path, rows: list[dict[str, str]]) -> None:
+    """Write rows to CSV with the union of their keys as columns."""
+    columns: list[str] = []
+    for row in rows:
+        columns.extend(k for k in row if k not in columns)
+    with path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def number(value: str | None) -> float | None:
+    """Parse a logged value, or None when it is missing or not numeric."""
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def compare(runs: dict[str, list[dict[str, str]]]) -> None:
+    """Print every metric per month, each run beside the first and its difference."""
+    names = list(runs)
+    if len(names) < 2:
+        return
+    first = names[0]
+    months = max(len(rows) for rows in runs.values())
+    for i in range(months):
+        print(f"\nmonth {i + 1}: {' | '.join(names)} | diff vs {first}")
+        keys: list[str] = []
+        for rows in runs.values():
+            if i < len(rows):
+                keys.extend(k for k in rows[i] if k not in keys)
+        for key in keys:
+            if key in ("month", "arm", "real_s"):
+                continue
+            values = [runs[n][i].get(key) if i < len(runs[n]) else None for n in names]
+            base = number(values[0])
+            diffs = []
+            for value in values[1:]:
+                v = number(value)
+                diffs.append("-" if v is None or base is None else f"{v - base:+g}")
+            print(
+                f"  {key:32} {' | '.join(str(v) for v in values)} | {' '.join(diffs)}"
+            )
+
+
+def main() -> int:
+    """Run every arm and repetition, then report."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "save", help="manual save name prefix, the newest match is used"
+    )
+    parser.add_argument("months", type=int, help="game months per run")
+    parser.add_argument(
+        "--arms", default="mod", help="comma list of mod,base,speed (default mod)"
+    )
+    parser.add_argument("--reps", type=int, default=1, help="runs per arm (default 1)")
+    args = parser.parse_args()
+
+    arms = [a.strip() for a in args.arms.split(",") if a.strip()]
+    unknown = [a for a in arms if a not in ("mod", "base", "speed")]
+    if unknown or args.months < 1 or args.reps < 1:
+        parser.error(f"bad arms {unknown}, or months/reps under 1")
+
+    paths = relaunch.tf3_paths()
+    log_path = subprocess.run(
+        ["bash", "-c", f'source "{ROOT / "tools/tf3.conf"}" && echo "$TF3_LOG"'],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    ).stdout.strip()
+    paths["TF3_LOG"] = log_path
+    save = relaunch.newest_manual_save(Path(paths["TF3_SAVES"]), args.save)
+    if save is None:
+        print(f"no manual save starting with {args.save!r} in {paths['TF3_SAVES']}")
+        return 1
+
+    stage = subprocess.run(
+        [str(ROOT / "tools/stage")], encoding="utf-8", errors="replace"
+    )
+    if stage.returncode != 0:
+        return stage.returncode
+
+    out = OUT / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    out.mkdir(parents=True, exist_ok=True)
+    plan = f"arms {arms}, {args.reps} rep(s), {args.months} game month(s)"
+    print(f"e2e on {save}: {plan}, into {out}")
+    runs: dict[str, list[dict[str, str]]] = {}
+    all_clean = True
+    for rep in range(1, args.reps + 1):
+        for arm in arms:
+            name = f"{arm}-{rep}"
+            log_copy = out / f"{name}.log"
+            clean = run_once(paths, save, arm, args.months, log_copy)
+            rows, events = parse_log(log_copy)
+            write_csv(out / f"{name}.csv", rows)
+            for event in events:
+                print(f"  {name}: {event[:200]}")
+            print(f"  {name}: {len(rows)} month line(s)")
+            runs[name] = rows
+            expected = 0 if arm == "speed" else args.months
+            all_clean = all_clean and clean and len(rows) == expected
+    compare(runs)
+    return 0 if all_clean else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

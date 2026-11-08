@@ -1,0 +1,530 @@
+{
+    "dependencies": null,
+    "incompatibilities": null,
+    "modId": "catinspace_speed_matters_1",
+    "options": null,
+    "params": [
+        {
+            "defaultIndex": 2,
+            "group": "Delivery",
+            "key": "delivery.strength",
+            "name": "Delivery: how much time changes the fare",
+            "tooltip": "How much early and late deliveries change the fare.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "Gentle",
+                "Normal",
+                "Strong"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Delivery",
+            "key": "delivery.realism",
+            "name": "Delivery: crow-flies over route length",
+            "tooltip": "",
+            "uiType": "Slider",
+            "values": [
+                "0.45",
+                "0.6",
+                "0.75",
+                "0.9"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Cargo",
+            "key": "delivery.cargo.cap",
+            "name": "Cargo: most an early delivery earns",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "1.1",
+                "1.25",
+                "1.5",
+                "2",
+                "3"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Cargo",
+            "key": "delivery.cargo.floor",
+            "name": "Cargo: least a late delivery earns",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "0",
+                "0.1",
+                "0.25",
+                "0.5",
+                "0.75"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Cargo",
+            "key": "delivery.cargo.widthAtReference",
+            "name": "Cargo: curve width",
+            "tooltip": "",
+            "uiType": "Slider",
+            "values": [
+                "0.25",
+                "0.375",
+                "0.5",
+                "0.625",
+                "0.75",
+                "1"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Cargo",
+            "key": "delivery.cargo.tolerancePower",
+            "name": "Cargo: how much shelf life matters",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "None",
+                "Half",
+                "Full"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Passengers",
+            "key": "delivery.passengers.cap",
+            "name": "Passengers: most an early trip earns",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "1.25",
+                "1.5",
+                "2",
+                "3"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Passengers",
+            "key": "delivery.passengers.floor",
+            "name": "Passengers: least a late trip earns",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "0",
+                "0.1",
+                "0.3",
+                "0.5",
+                "0.75"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Passengers",
+            "key": "delivery.passengers.widthAtReference",
+            "name": "Passengers: curve width",
+            "tooltip": "",
+            "uiType": "Slider",
+            "values": [
+                "0.25",
+                "0.375",
+                "0.5",
+                "0.625",
+                "0.75",
+                "1"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Passengers",
+            "key": "delivery.passengers.toleranceSeconds",
+            "name": "Passengers: patience",
+            "tooltip": "",
+            "uiType": "Slider",
+            "values": [
+                "900",
+                "1800",
+                "3600"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Stops",
+            "key": "delivery.stops.perStopSeconds",
+            "name": "Stops: time allowed at each stop",
+            "tooltip": "Scales the time every carrier gets for each stop on the way. 0x turns the allowance off.",
+            "uiType": "Slider",
+            "values": [
+                "0x",
+                "0.5x",
+                "1x",
+                "1.5x",
+                "2x"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 3,
+            "group": "Stops",
+            "key": "delivery.stops.saturationStops.ROAD",
+            "name": "Stops: normal for a bus or truck line",
+            "tooltip": "Past this many stops on the way, every extra stop costs its full time.",
+            "uiType": "ComboBox",
+            "values": [
+                "None",
+                "2",
+                "4",
+                "6",
+                "8",
+                "10",
+                "12"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 3,
+            "group": "Stops",
+            "key": "delivery.stops.saturationStops.TRAM",
+            "name": "Stops: normal for a tram line",
+            "tooltip": "Past this many stops on the way, every extra stop costs its full time.",
+            "uiType": "ComboBox",
+            "values": [
+                "None",
+                "4",
+                "6",
+                "8",
+                "10",
+                "12",
+                "16"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 4,
+            "group": "Stops",
+            "key": "delivery.stops.saturationStops.RAIL",
+            "name": "Stops: normal for a train line",
+            "tooltip": "Past this many stops on the way, every extra stop costs its full time.",
+            "uiType": "ComboBox",
+            "values": [
+                "None",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "8"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Stops",
+            "key": "delivery.stops.saturationStops.WATER",
+            "name": "Stops: normal for a ship line",
+            "tooltip": "Past this many stops on the way, every extra stop costs its full time.",
+            "uiType": "ComboBox",
+            "values": [
+                "None",
+                "1",
+                "2",
+                "3",
+                "4",
+                "6"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Stops",
+            "key": "delivery.stops.saturationStops.AIR",
+            "name": "Stops: normal for a plane line",
+            "tooltip": "Past this many stops on the way, every extra stop costs its full time.",
+            "uiType": "ComboBox",
+            "values": [
+                "None",
+                "1",
+                "2",
+                "3",
+                "4"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Expected norm",
+            "key": "expectation.rampScale",
+            "name": "Expected norm: how long a new, faster vehicle earns a speed bonus",
+            "tooltip": "Scales how many years a new, faster vehicle takes to become the expected norm.",
+            "uiType": "ComboBox",
+            "values": [
+                "Short",
+                "Normal",
+                "Long",
+                "Very long"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Expected norm",
+            "key": "expectation.percentile",
+            "name": "Expected norm: where in the market",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "Middle",
+                "Upper",
+                "Normal",
+                "Leading edge"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Expected norm",
+            "key": "expectation.band",
+            "name": "Expected norm: band width",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "Narrow",
+                "Normal",
+                "Wide"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Towns",
+            "key": "town.enabled",
+            "name": "Towns: rate deliveries on how late they are",
+            "tooltip": "Towns rate deliveries on how late they are, not just on time or late.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Towns",
+            "key": "town.cap",
+            "name": "Towns: most an early delivery counts",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "1.1",
+                "1.2",
+                "1.5"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Towns",
+            "key": "town.widthAtReference",
+            "name": "Towns: curve width",
+            "tooltip": "",
+            "uiType": "Slider",
+            "values": [
+                "0.125",
+                "0.1875",
+                "0.25",
+                "0.3125",
+                "0.375",
+                "0.5"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Towns",
+            "key": "town.windowYears",
+            "name": "Towns: memory",
+            "tooltip": "",
+            "uiType": "Slider",
+            "values": [
+                "0.25",
+                "0.5",
+                "1",
+                "2"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Inflation",
+            "key": "inflation.erosion",
+            "name": "Inflation: idle cash erosion",
+            "tooltip": "Money sitting in the bank loses value each month.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "Flat",
+                "Historic",
+                "Random"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 1,
+            "group": "Inflation",
+            "key": "inflation.erosion.ratePerYear",
+            "name": "Inflation: flat erosion rate",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "1%",
+                "2%",
+                "3%",
+                "5%"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Inflation",
+            "key": "inflation.erosion.random.amplitude",
+            "name": "Inflation: random erosion swing",
+            "tooltip": "",
+            "uiType": "Slider",
+            "values": [
+                "0",
+                "0.0075",
+                "0.015",
+                "0.03"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Inflation",
+            "key": "inflation.flattenInfrastructureIndex",
+            "name": "Inflation: cancel the yearly construction cost rise",
+            "tooltip": "The base game makes building six times dearer from 1900 to 2020. This cancels it.",
+            "uiType": "ComboBox",
+            "values": [
+                "Base game",
+                "Halved",
+                "Cancelled"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Inflation",
+            "key": "inflation.removeRankCut",
+            "name": "Inflation: cancel the company rank income cut",
+            "tooltip": "The base game cuts income as your company ranks up. This cancels it.",
+            "uiType": "ComboBox",
+            "values": [
+                "Base game",
+                "Halved",
+                "Cancelled"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Vehicle costs",
+            "key": "vehicleCosts",
+            "name": "Vehicle costs: balance every vehicle from what it can do",
+            "tooltip": "Prices every vehicle from what it can do, pulling the hand-set outliers in.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "Light",
+                "Normal",
+                "Full"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Vehicle costs",
+            "key": "vehicleCosts.universalPremium",
+            "name": "Vehicle costs: carry-anything premium",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "0%",
+                "5%",
+                "15%",
+                "30%"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 0,
+            "group": "Vehicle costs",
+            "key": "vehicleCosts.eraRate",
+            "name": "Vehicle costs: newer is cheaper per year",
+            "tooltip": "",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "0.2%",
+                "0.5%",
+                "1%"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        }
+    ],
+    "postRunScript": {
+        "fileName": "catinspace_speed_matters_1::/mod_post.script@postRunFn"
+    },
+    "preRunScript": {
+        "fileName": "catinspace_speed_matters_1::/mod.script@preRunFn"
+    },
+    "revision": 1,
+    "runScript": {
+        "fileName": "catinspace_speed_matters_1::/mod.script@runFn"
+    },
+    "severityAdd": "None",
+    "severityRemove": "None"
+}

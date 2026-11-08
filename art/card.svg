@@ -1,0 +1,48 @@
+<!-- The Speed Matters card illustration, drawn in a 560 x 560 box. tools/make_logo.py places it in the shared frame. -->
+<g>
+  <defs>
+    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="250" y2="0">
+      <stop offset="0" stop-color="#e8836f" stop-opacity="0"/>
+      <stop offset="1" stop-color="#e8836f" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- doppler: wavefronts bunched and blue ahead, stretched and red behind -->
+  <g fill="none" stroke-linecap="round" stroke-width="9">
+    <path d="M 470 200 A 90 90 0 0 1 470 340" stroke="#7ec0f5"/>
+    <path d="M 494 186 A 110 110 0 0 1 494 354" stroke="#5aa9ee" stroke-opacity="0.75"/>
+    <path d="M 518 172 A 130 130 0 0 1 518 368" stroke="#3a90e2" stroke-opacity="0.5"/>
+    <path d="M 120 196 A 110 110 0 0 0 120 344" stroke="#e8836f" stroke-opacity="0.8"/>
+    <path d="M 70 168 A 150 150 0 0 0 70 372" stroke="#e8836f" stroke-opacity="0.5"/>
+    <path d="M 24 140 A 190 190 0 0 0 24 400" stroke="#e8836f" stroke-opacity="0.25"/>
+  </g>
+
+  <!-- speed streaks out the back -->
+  <g stroke-linecap="round" stroke="url(#trail)">
+    <line x1="30" y1="232" x2="250" y2="232" stroke-width="13"/>
+    <line x1="10" y1="270" x2="240" y2="270" stroke-width="17"/>
+    <line x1="40" y1="308" x2="245" y2="308" stroke-width="13"/>
+  </g>
+
+  <!-- the locomotive, sheared so the top runs ahead of the wheels -->
+  <g transform="translate(300 340) skewX(-26) translate(-300 -340)">
+    <path d="M 170 212 L 400 212 Q 452 212 482 262 L 496 312 L 170 312 Z"
+          fill="#2170c0" stroke="#bcd9f5" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M 170 212 L 222 212 L 222 312 L 170 312 Z" fill="#1b5c9f"/>
+    <path d="M 408 226 Q 444 228 466 262 L 408 262 Z" fill="#bcd9f5"/>
+    <rect x="252" y="228" width="46" height="30" rx="6" fill="#bcd9f5"/>
+    <rect x="314" y="228" width="46" height="30" rx="6" fill="#bcd9f5"/>
+    <rect x="178" y="312" width="314" height="18" rx="5" fill="#163f69" stroke="#bcd9f5" stroke-width="5"/>
+  </g>
+
+  <!-- wheels stay round under the shear -->
+  <g fill="#163f69" stroke="#bcd9f5" stroke-width="6">
+    <circle cx="212" cy="352" r="20"/>
+    <circle cx="264" cy="352" r="20"/>
+    <circle cx="372" cy="352" r="20"/>
+    <circle cx="424" cy="352" r="20"/>
+  </g>
+
+  <!-- the rail -->
+  <rect x="120" y="374" width="400" height="8" rx="4" fill="#bcd9f5"/>
+</g>

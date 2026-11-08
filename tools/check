@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# The checks a broken mod would otherwise fail in game: Lua syntax, Teal types, JSON, and the content manifest.
+# tools/stage runs it locally, CI runs it on every push.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+# A syntax error reaches the game as a red screen, so catch it here instead.
+if command -v luajit >/dev/null 2>&1; then
+    fail=0
+    while IFS= read -r f; do
+        # loadfile compiles without running, and unlike -bl it needs no jit.bcsave from a full install.
+        luajit -e "assert(loadfile('$f'))" >/dev/null 2>&1 || { echo "SYNTAX ERROR: $f" >&2; fail=1; }
+    done < <(find mod/content -name '*.lua')
+    [[ $fail -eq 0 ]] || exit 1
+    echo "lua: ok"
+else
+    echo "lua: SKIPPED, no luajit" >&2
+fi
+
+if command -v tl >/dev/null 2>&1; then
+    while IFS= read -r f; do
+        tl check "$f" >/dev/null 2>&1 || { echo "TEAL ERROR: $f" >&2; tl check "$f" >&2; exit 1; }
+    done < <(find mod/content -name '*.tl')
+    echo "teal: ok"
+fi
+
+for f in mod/mod.json mod/_content.json mod/_metadata/modinfo.json; do
+    python3 -m json.tool "$f" >/dev/null || { echo "BAD JSON: $f" >&2; exit 1; }
+done
+echo "json: ok"
+
+# Every content file must be listed, or the game cannot resolve it.
+missing=0
+while IFS= read -r f; do
+    rel="${f#mod/content/}"
+    grep -q "\"$rel\"" mod/_content.json || { echo "NOT IN _content.json: $rel" >&2; missing=1; }
+done < <(find mod/content -type f \( -name '*.lua' -o -name '*.tl' \))
+[[ $missing -eq 0 ]] || exit 1
+echo "manifest: all content files listed"

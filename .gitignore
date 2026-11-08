@@ -1,0 +1,79 @@
+# AI agent configuration and working files -- ALL local-only, never committed.
+# These auto-load into an agent's context, so a committed one is both a
+# prompt-injection surface and wrong for every machine but the one that wrote it.
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.claude/
+.cursor/
+.cursorrules
+.codex/
+.aider*
+.github/copilot-instructions.md
+
+# Requirements, local-only. A working document that changes shape as the
+# game's real capabilities land, not a published statement of intent.
+SCOPE.md
+
+# hyperi-ai per-project workspace (symlink to the homedir mirror).
+# Also in .git/info/exclude -- belt and braces, never exclude-only.
+.hyperi-ai
+.hyperi-ai/
+
+# MCP server scratch
+.playwright-mcp/
+
+# Cloned reference repos -- a corpus to read, not our code
+/examples/
+
+# Scratch
+.tmp/
+*.tmp
+*.swp
+*.swo
+*~
+
+# Secrets -- never commit
+.env
+.env.*
+!.env.example
+!.env.example.*
+
+# Keys and certificates -- never commit
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.csr
+
+# Transport Fever 3 mod build artefacts. The game writes these into the
+# staging copy, and mod.io rejects a package identical to one already uploaded,
+# so the file id is machine state rather than source.
+.cooked_*
+_metadata/mod.io_fileid.txt
+texture_metadata_cache.lua
+
+# Teal build output
+build/
+
+# Python support tools
+.venv/
+__pycache__/
+.ruff_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Release packaging output
+dist/
+
+# Per-machine TF3 path overrides
+tools/tf3.local.conf

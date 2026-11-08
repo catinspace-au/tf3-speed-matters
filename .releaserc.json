@@ -1,0 +1,14 @@
+{
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    ["@semantic-release/exec", { "prepareCmd": "tools/package ${nextRelease.version}" }],
+    ["@semantic-release/git", {
+      "assets": ["VERSION", "mod/content/*/build.lua"],
+      "message": "chore(release): ${nextRelease.version} [skip ci]"
+    }],
+    ["@semantic-release/github", { "assets": [{ "path": "dist/*.zip" }] }]
+  ]
+}
