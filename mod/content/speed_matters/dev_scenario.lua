@@ -265,99 +265,85 @@ function scenario.start(name)
 		say(key .. " entity=" .. tostring(e) .. " " .. tostring(found[key .. "Info"]))
 	end
 
-	local steps = {
-		{ "station A, template modules", function(next)
-			local year = api.engine.util.getYear()
-			local extra = template(year)
-			extra.modules = stationModules(year)
-			return construction(STATION, 0, 0, function(e) keep("a", e) next() end, extra, false, true)
-		end },
-		{ "station B, template modules", function(next)
-			local bx, by = 1200, 0
-			if found.aAxis == "y" then bx, by = 0, 1200 end
-			local year = api.engine.util.getYear()
-			local extra = template(year)
-			extra.modules = stationModules(year)
-			return construction(STATION, bx, by, function(e) keep("b", e) next() end, extra, false, true)
-		end },
-		{ "depot", function(next)
-			return construction(DEPOT, -500, -500, function(e) keep("depot", e) next() end)
-		end },
-		{ "replace depot with station", function(next)
-			if not found.depot then
-				return "skipped, no depot"
+	-- A station is built as a depot, then replaced by the station (a station built straight from its file makes no
+	-- proposal data). Calls done(stationConstruction) or done(nil).
+	local function placeStation(x, y, done)
+		return construction(DEPOT, x, y, function(depot)
+			if not depot then
+				done(nil)
+				return
 			end
 			local year = api.engine.util.getYear()
 			local params = template(year)
 			params.modules = stationModules(year)
 			params.seed = 1
-			local ok, proposal = pcall(api.engine.util.proposal.createProposalReplaceConstruction, found.depot, params, STATION)
-			if not ok or proposal == nil then
-				return "skipped, no proposal: " .. tostring(proposal)
-			end
+			local proposal = api.engine.util.proposal.createProposalReplaceConstruction(depot, params, STATION)
 			send(proposal, function(_res, success, entities)
-				local seen = {}
-				for _, pair in pairs(entities or {}) do
-					seen[#seen + 1] = tostring(type(pair) == "table" and pair[1] or pair)
-				end
-				say(("replace depot success=%s entities=%d"):format(tostring(success), #seen))
+				local station
 				for _, pair in pairs(entities or {}) do
 					local e = type(pair) == "table" and pair[1] or pair
-					-- The replaced depot's entity is gone, so the read is guarded.
 					local okC, c = pcall(function()
 						return type(e) == "number" and api.engine.getComponent(e, api.type.ComponentType.CONSTRUCTION)
 					end)
-					if okC and c and tostring(c.fileName) == STATION and found.a == nil then
-						keep("a", e)
+					if okC and c and tostring(c.fileName) == STATION and station == nil then
+						station = e
 					end
 				end
-				next()
+				done(success and station or nil)
 			end, false)
-			return "sent"
+		end)
+	end
+
+	local function endAlong(entity, sign)
+		local best
+		for _, e in ipairs(trackEnds(entity)) do
+			if best == nil or sign * e.y > sign * best.y then
+				best = e
+			end
+		end
+		return best
+	end
+
+	local steps = {
+		{ "station A", function(next)
+			return placeStation(-500, -500, function(e) keep("a", e) next() end)
 		end },
-		{ "track from a station end", function(next)
-			if not found.a then
-				return "skipped, no station"
-			end
-			local ends = trackEnds(found.a)
-			local list = {}
-			for _, e in ipairs(ends) do
-				list[#list + 1] = ("%d@%.0f,%.0f dir %.0f,%.0f"):format(e.n, e.x, e.y, e.dx, e.dy)
-			end
-			say(("station track ends %d: %s"):format(#ends, table.concat(list, " | ")))
-			local e = ends[1]
-			if e == nil then
-				return "skipped, no free track end"
-			end
-			local len = math.sqrt(e.dx * e.dx + e.dy * e.dy)
-			local to = { e.x + 400 * e.dx / len, e.y + 400 * e.dy / len }
-			return track(e.n, to, function(success)
-				say("track from station end built=" .. tostring(success))
-				next()
-			end)
+		{ "station B", function(next)
+			return placeStation(-500, 700, function(e) keep("b", e) next() end)
 		end },
 		{ "track A to B", function(next)
-			local from, to = found.aLast, found.bFirst
+			local from, to = found.a and endAlong(found.a, 1), found.b and endAlong(found.b, -1)
 			if not (from and to) then
-				from, to = found.aLast, found.aLast and { node(found.aLast).x + 600, node(found.aLast).y } or nil
-				if found.aAxis == "y" and from then to = { node(from).x, node(from).y + 600 } end
+				return "skipped, no station ends"
 			end
-			if not (from and to) then
-				return "skipped, no station end"
-			end
-			return track(from, to, function(success)
-				say("track from A built=" .. tostring(success))
+			return track(from.n, to.n, function(success)
+				say("track A to B built=" .. tostring(success))
 				next()
 			end)
 		end },
-		{ "track depot to A", function(next)
-			if not (found.depotLast and found.aFirst) then
-				return "skipped, no depot or station end"
+		{ "line A-B", function(next)
+			local ca = found.a and api.engine.getComponent(found.a, api.type.ComponentType.CONSTRUCTION)
+			local cb = found.b and api.engine.getComponent(found.b, api.type.ComponentType.CONSTRUCTION)
+			if not (ca and cb and ca.stations[1] and cb.stations[1]) then
+				return "skipped, no stations"
 			end
-			return track(found.depotLast, found.aFirst, function(success)
-				say("track depot to A built=" .. tostring(success))
+			local line = api.type.Line.new()
+			local stops = {}
+			for _, station in ipairs({ ca.stations[1], cb.stations[1] }) do
+				local stop = api.type.Line.Stop.new()
+				stop.stationGroup = api.engine.system.stationGroupSystem.getStationGroup(station)
+				stop.station = 0
+				stop.terminal = 0
+				stops[#stops + 1] = stop
+			end
+			line.stops = stops
+			api.cmd.sendCommand(api.cmd.makeLineCreateCmd("Scenario line", api.type.Vec3f.new(1, 0.5, 0),
+				api.engine.util.getPlayer(), line), function(_res, success, entities)
+				found.line = entities and entities[1] and entities[1][1]
+				say(("line built=%s entity=%s"):format(tostring(success), tostring(found.line)))
 				next()
 			end)
+			return "sent"
 		end },
 	}
 	local step = 0
