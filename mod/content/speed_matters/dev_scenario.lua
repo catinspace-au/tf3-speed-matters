@@ -76,7 +76,7 @@ local function track(from, to, done)
 			end)
 		end
 		done(success)
-	end)
+	end, true)
 	return ("%.0f,%.0f -> %.0f,%.0f"):format(p0.x, p0.y, p1.x, p1.y)
 end
 
@@ -187,6 +187,35 @@ local function ends(entity)
 	return first and first[1], last and last[1], info, axis == 2 and "x" or "y"
 end
 
+-- A construction's free track ends: nodes in exactly one of its frozen track edges, with that edge's outward
+-- direction, sorted along `axis`. A station's other frozen nodes belong to platforms and lanes.
+local function trackEnds(entity)
+	local c = api.engine.getComponent(entity, api.type.ComponentType.CONSTRUCTION)
+	local degree, dir = {}, {}
+	for _, e in ipairs(c.frozenEdges) do
+		local edge = api.engine.getComponent(e, api.type.ComponentType.BASE_EDGE)
+		-- TF3 has no track edge component, only BASE_EDGE_STREET, so an edge without it is track.
+		local street = api.engine.getComponent(e, api.type.ComponentType.BASE_EDGE_STREET)
+		if edge and street == nil then
+			for _, side in ipairs({ { edge.node0, edge.node1 }, { edge.node1, edge.node0 } }) do
+				degree[side[1]] = (degree[side[1]] or 0) + 1
+				local a, b = node(side[1]), node(side[2])
+				if a and b then
+					dir[side[1]] = { a.x - b.x, a.y - b.y }
+				end
+			end
+		end
+	end
+	local ends = {}
+	for n, d in pairs(degree) do
+		if d == 1 and dir[n] then
+			local p = node(n)
+			ends[#ends + 1] = { n = n, x = p.x, y = p.y, dx = dir[n][1], dy = dir[n][2] }
+		end
+	end
+	return ends
+end
+
 -- Modules for a modular rail station from the station's own template script, the call the build menu makes
 -- (stations/rail.zip rail/modular_station/modular_station.script.lua createTemplateFn). The script defines a global
 -- data(), so the harness's is put back after.
@@ -285,6 +314,27 @@ function scenario.start(name)
 				next()
 			end, false)
 			return "sent"
+		end },
+		{ "track from a station end", function(next)
+			if not found.a then
+				return "skipped, no station"
+			end
+			local ends = trackEnds(found.a)
+			local list = {}
+			for _, e in ipairs(ends) do
+				list[#list + 1] = ("%d@%.0f,%.0f dir %.0f,%.0f"):format(e.n, e.x, e.y, e.dx, e.dy)
+			end
+			say(("station track ends %d: %s"):format(#ends, table.concat(list, " | ")))
+			local e = ends[1]
+			if e == nil then
+				return "skipped, no free track end"
+			end
+			local len = math.sqrt(e.dx * e.dx + e.dy * e.dy)
+			local to = { e.x + 400 * e.dx / len, e.y + 400 * e.dy / len }
+			return track(e.n, to, function(success)
+				say("track from station end built=" .. tostring(success))
+				next()
+			end)
 		end },
 		{ "track A to B", function(next)
 			local from, to = found.aLast, found.bFirst
