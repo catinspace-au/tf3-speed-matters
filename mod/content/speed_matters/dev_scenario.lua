@@ -66,7 +66,17 @@ local function track(from, to, done)
 	edge.comp.roadType = api.type["enum"].RoadType.TRACK
 	proposal.streetProposal.nodesToAdd = adds
 	proposal.streetProposal.edgesToAdd = { edge }
-	send(proposal, function(_res, success) done(success) end)
+	send(proposal, function(res, success)
+		if not success then
+			pcall(function()
+				local es = res.resultProposalData.errorState
+				local msgs = {}
+				for _, m in ipairs(es.messages or {}) do msgs[#msgs + 1] = tostring(m) end
+				say(("  track error critical=%s [%s]"):format(tostring(es.critical), table.concat(msgs, "; ")))
+			end)
+		end
+		done(success)
+	end)
 	return ("%.0f,%.0f -> %.0f,%.0f"):format(p0.x, p0.y, p1.x, p1.y)
 end
 
@@ -92,6 +102,17 @@ local function construction(fileName, x, y, done, extra, autoFill, strict)
 	end
 	-- The list is native, so it is set whole, as the shipped helper does.
 	proposal.constructionsToAdd = { c }
+	local okData, data = pcall(api.engine.util.proposal.makeProposalData, proposal, nil)
+	if okData and data then
+		pcall(function()
+			local es = data.errorState
+			local msgs = {}
+			for _, m in ipairs(es.messages or {}) do msgs[#msgs + 1] = tostring(m) end
+			say(("  proposal data %s critical=%s messages=[%s]"):format(fileName, tostring(es.critical), table.concat(msgs, "; ")))
+		end)
+	else
+		say("  proposal data failed: " .. tostring(data))
+	end
 	send(proposal, function(res, success, entities)
 		local entity, seen, err = nil, {}, "none"
 		pcall(function()
@@ -232,6 +253,38 @@ function scenario.start(name)
 		end },
 		{ "depot", function(next)
 			return construction(DEPOT, -500, -500, function(e) keep("depot", e) next() end)
+		end },
+		{ "replace depot with station", function(next)
+			if not found.depot then
+				return "skipped, no depot"
+			end
+			local year = api.engine.util.getYear()
+			local params = template(year)
+			params.modules = stationModules(year)
+			params.seed = 1
+			local ok, proposal = pcall(api.engine.util.proposal.createProposalReplaceConstruction, found.depot, params, STATION)
+			if not ok or proposal == nil then
+				return "skipped, no proposal: " .. tostring(proposal)
+			end
+			send(proposal, function(_res, success, entities)
+				local seen = {}
+				for _, pair in pairs(entities or {}) do
+					seen[#seen + 1] = tostring(type(pair) == "table" and pair[1] or pair)
+				end
+				say(("replace depot success=%s entities=%d"):format(tostring(success), #seen))
+				for _, pair in pairs(entities or {}) do
+					local e = type(pair) == "table" and pair[1] or pair
+					-- The replaced depot's entity is gone, so the read is guarded.
+					local okC, c = pcall(function()
+						return type(e) == "number" and api.engine.getComponent(e, api.type.ComponentType.CONSTRUCTION)
+					end)
+					if okC and c and tostring(c.fileName) == STATION and found.a == nil then
+						keep("a", e)
+					end
+				end
+				next()
+			end, false)
+			return "sent"
 		end },
 		{ "track A to B", function(next)
 			local from, to = found.aLast, found.bFirst
