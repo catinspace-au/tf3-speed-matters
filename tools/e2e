@@ -11,10 +11,13 @@ CSV, and prints each metric per month against the first run.
     tools/e2e TestMod2 3 --reps 2              A/A, the noise floor
     tools/e2e TestMod2 3 --arms mod,base       A/B
     tools/e2e TestMod2 1 --arms speed          game speed sweep, no months
+    tools/e2e TestMod2 8 --arms probe          every default on, takes loans, logs offers and legs
+    tools/e2e TestMod2 3 --speedups 4,64       the same arm at two game speeds
 
 Arms: `mod` is the save's own mod options, `base` turns every feature to its
 base-game choice. Idle cash erosion is off in both. `speed` measures each game
 speed and the debug simulation steps, logging `e2e sweep` and `e2e steps` lines.
+`probe` leaves every default on, loans included.
 """
 
 import argparse
@@ -107,7 +110,7 @@ def run_once(
     Args:
         paths: TF3 paths from tools/tf3.conf.
         save: The manual save to load.
-        arm: `mod` or `base`.
+        arm: `mod`, `base`, `speed` or `probe`, with an optional `-x<speedup>` suffix.
         months: Game months to run.
         log_copy: Where the game log is copied once the game has quit.
 
@@ -125,7 +128,7 @@ def run_once(
     started = time.monotonic()
     if not wait_until(relaunch.game_running, START_TIMEOUT_S):
         raise SystemExit(f"TF3 did not start within {START_TIMEOUT_S}s")
-    run_s = SPEED_SWEEP_S if arm == "speed" else months * PER_GAME_MONTH_S
+    run_s = SPEED_SWEEP_S if arm.startswith("speed") else months * PER_GAME_MONTH_S
     budget = LOAD_ALLOWANCE_S + run_s
     print(f"  {arm}: running, watchdog {budget // 60} min", flush=True)
     clean = wait_until(lambda: not relaunch.game_running(), budget)
@@ -141,7 +144,7 @@ def run_once(
 
 
 def parse_log(path: Path) -> tuple[list[dict[str, str]], list[str]]:
-    """Return the run's `e2e month=` rows and its other e2e lines."""
+    """Return the start and `e2e month=` lines as rows, then the other e2e lines."""
     rows: list[dict[str, str]] = []
     events: list[str] = []
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -149,11 +152,12 @@ def parse_log(path: Path) -> tuple[list[dict[str, str]], list[str]]:
         if match is None:
             continue
         head, rest = match.group(1), match.group(2)
+        if head == "start":
+            rows.append({"month": "0", **dict(PAIR.findall(rest))})
+        elif head.startswith("month="):
+            rows.append(dict(PAIR.findall(f"{head}{rest}")))
         if not head.startswith("month="):
             events.append(f"{head}{rest}")
-            continue
-        row = dict(PAIR.findall(f"{head}{rest}"))
-        rows.append(row)
     return rows, events
 
 
@@ -186,13 +190,13 @@ def compare(runs: dict[str, list[dict[str, str]]]) -> None:
     first = names[0]
     months = max(len(rows) for rows in runs.values())
     for i in range(months):
-        print(f"\nmonth {i + 1}: {' | '.join(names)} | diff vs {first}")
+        print(f"\nmonth {i}: {' | '.join(names)} | diff vs {first}")
         keys: list[str] = []
         for rows in runs.values():
             if i < len(rows):
                 keys.extend(k for k in rows[i] if k not in keys)
         for key in keys:
-            if key in ("month", "arm", "real_s"):
+            if key in ("month", "months", "arm", "save", "real_s"):
                 continue
             values = [runs[n][i].get(key) if i < len(runs[n]) else None for n in names]
             base = number(values[0])
@@ -213,15 +217,21 @@ def main() -> int:
     )
     parser.add_argument("months", type=int, help="game months per run")
     parser.add_argument(
-        "--arms", default="mod", help="comma list of mod,base,speed (default mod)"
+        "--arms", default="mod", help="comma list of mod,base,speed,probe (default mod)"
     )
     parser.add_argument("--reps", type=int, default=1, help="runs per arm (default 1)")
+    parser.add_argument(
+        "--speedups",
+        default="",
+        help="comma list of game speedups, each a run per arm (default dev_e2e's)",
+    )
     args = parser.parse_args()
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
-    unknown = [a for a in arms if a not in ("mod", "base", "speed")]
+    unknown = [a for a in arms if a not in ("mod", "base", "speed", "probe")]
     if unknown or args.months < 1 or args.reps < 1:
         parser.error(f"bad arms {unknown}, or months/reps under 1")
+    speedups = [int(s) for s in args.speedups.split(",") if s.strip()] or [None]
 
     paths = relaunch.tf3_paths()
     log_path = subprocess.run(
@@ -246,23 +256,26 @@ def main() -> int:
 
     out = OUT / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out.mkdir(parents=True, exist_ok=True)
-    plan = f"arms {arms}, {args.reps} rep(s), {args.months} game month(s)"
+    plan = f"arms {arms}, speedups {speedups}, {args.reps} rep(s)"
+    plan += f", {args.months} game month(s)"
     print(f"e2e on {save}: {plan}, into {out}")
     runs: dict[str, list[dict[str, str]]] = {}
     all_clean = True
     for rep in range(1, args.reps + 1):
         for arm in arms:
-            name = f"{arm}-{rep}"
-            log_copy = out / f"{name}.log"
-            clean = run_once(paths, save, arm, args.months, log_copy)
-            rows, events = parse_log(log_copy)
-            write_csv(out / f"{name}.csv", rows)
-            for event in events:
-                print(f"  {name}: {event[:200]}")
-            print(f"  {name}: {len(rows)} month line(s)")
-            runs[name] = rows
-            expected = 0 if arm == "speed" else args.months
-            all_clean = all_clean and clean and len(rows) == expected
+            for speedup in speedups:
+                token = arm if speedup is None else f"{arm}-x{speedup}"
+                name = f"{token}-{rep}"
+                log_copy = out / f"{name}.log"
+                clean = run_once(paths, save, token, args.months, log_copy)
+                rows, events = parse_log(log_copy)
+                write_csv(out / f"{name}.csv", rows)
+                for event in events:
+                    print(f"  {name}: {event[:200]}")
+                print(f"  {name}: {max(len(rows) - 1, 0)} month line(s)")
+                runs[name] = rows
+                expected = 1 if arm == "speed" else args.months + 1
+                all_clean = all_clean and clean and len(rows) == expected
     compare(runs)
     return 0 if all_clean else 1
 

@@ -6,13 +6,22 @@ local MOD = "catinspace_speed_matters_1"
 local TAG = "[SpeedMatters] e2e "
 local BONUS_LOG, PENALTY_LOG = "catinspace_speed_matters_bonus", "catinspace_speed_matters_penalty"
 local LOAN_SCRIPT = "::/game_mechanics/finance/loan.gs"
+local SUBSIDY_SCRIPT = "::/game_mechanics/subventions/subventions.gs"
 -- Under 100M, where the base game stops paying town contract cash rewards (deliver_cargo_town.script.tl:206-207).
 local TARGET_BALANCE = 50000000
 -- Frames for a sent command to land before the next step reads its result.
 local SETTLE_FRAMES = 120
+-- Frames between speed sweep checks. A run checks every frame, because at SPEEDUP a frame is over a game second.
 local CHECK_EVERY = 30
--- Game speed for a run, set from what the `speed` arm measured.
-local SPEEDUP = 4
+-- Game speed for a run, from the start line on, unless the arm names one as `<arm>-x<speedup>`. The `speed` arm
+-- measured game time scaling linearly up to 64, which is 15.8 game days a real second. Setup runs at SETUP_SPEEDUP,
+-- the game bar's top speed.
+local SPEEDUP = 64
+local SETUP_SPEEDUP = 4
+-- Every run starts at the save's load time plus START_OFFSET_MS of game time, after setup, so runs share one t0. Each
+-- month boundary is approached at SETUP_SPEEDUP from APPROACH_MS before it, where a frame is under 0.1 game seconds.
+local START_OFFSET_MS = 40000
+local APPROACH_MS = 20000
 -- The `speed` arm holds each speedup for SWEEP_S real seconds, then tries STEPS debug simulation steps while paused.
 local SWEEP = { 4, 8, 16, 32, 64 }
 local SWEEP_S = 20
@@ -26,8 +35,10 @@ local IDLE_WAIT_S = 90
 local ARMS = {
 	mod = { "inflation.erosion" },
 	speed = { "inflation.erosion" },
-	base = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.flattenInfrastructureIndex",
-		"inflation.removeRankCut", "vehicleCosts" },
+	-- Every default on, erosion and loan rates included: takes loans and logs offers and loans each month.
+	probe = {},
+	base = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.loans",
+		"inflation.flattenInfrastructureIndex", "inflation.removeRankCut", "vehicleCosts" },
 }
 
 local e2e = {}
@@ -110,6 +121,42 @@ local function loanSummary()
 	return table.concat(parts, " ")
 end
 
+local function loanState()
+	local entity = api.engine.system.gameScriptSystem.getEntityForGameScript(LOAN_SCRIPT)
+	return component(entity, "GAME_SCRIPT").state or {}
+end
+
+-- Offers as offer<i>=<type>/<amount>/<months>/<percentage>/<birthDay> and loans as loan<i>=<amount>/<months>/<paid>/
+-- <percentage>, so a mod-priced offer (a rate off the base game's whole percents) shows.
+local function loanLine()
+	local s, monthMs, parts = loanState(), api.util.getDefaultMonthDuration(), { ("year=%s"):format(fmt(api.engine.util.getYear())) }
+	for i, l in ipairs(s.availableLoans or {}) do
+		parts[#parts + 1] = ("offer%d=%s/%s/%s/%.5f/%s"):format(i, tostring(l.type), fmt(l.amount or -1),
+			fmt(l.duration and math.floor(l.duration / monthMs + 0.5) or -1), l.percentage or -1, fmt(l.birthDay or -1))
+	end
+	for i, l in ipairs(s.obtainedLoans or {}) do
+		parts[#parts + 1] = ("loan%d=%s/%s/%s/%.5f"):format(i, fmt(l.amount), fmt(math.floor(l.duration / monthMs + 0.5)),
+			fmt(l.timesPaid or 0), l.percentage or -1)
+	end
+	return table.concat(parts, " ")
+end
+
+-- Takes the first offer with an amount whose rate is not yet held, the way the loan window does.
+local function takeLoan(wantModRate)
+	local s, held = loanState(), {}
+	for _, l in ipairs(s.obtainedLoans or {}) do
+		held[l.percentage or -1] = true
+	end
+	for _, l in ipairs(s.availableLoans or {}) do
+		local modRate = l.percentage ~= nil and math.abs(l.percentage * 100 - math.floor(l.percentage * 100 + 0.5)) > 1e-6
+		if l.amount and not held[l.percentage] and (not wantModRate or modRate) then
+			api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Loan", "Obtain", { l, l }))
+			return ("obtain sent %s/%s/%.5f"):format(tostring(l.type), fmt(l.amount), l.percentage or -1)
+		end
+	end
+	return "no offer to take"
+end
+
 local function logbookNames(entity)
 	local book = component(entity, "LOG_BOOK")
 	if book == nil then
@@ -123,6 +170,31 @@ local function towns()
 	api.engine.forEachEntityWithComponent(function(e) list[#list + 1] = e end, api.type.ComponentType.TOWN)
 	table.sort(list)
 	return list
+end
+
+local SUBSIDY_LISTS = { Proposed = "proposedSubventions", Active = "activeSubventions",
+	Complete = "completedSubventions", Failed = "failedSubventions" }
+
+-- Every subsidy as sub<uid>=<status>/<completedTime>/<delivered>of<toDeliver>, plus a count per status. Completing one
+-- pays town reputation and experience, so a run whose subsidy completes in a different month moves town numbers.
+local function subsidies(out)
+	local entity = api.engine.system.gameScriptSystem.getEntityForGameScript(SUBSIDY_SCRIPT)
+	local script = component(entity, "GAME_SCRIPT")
+	for _, status in ipairs({ "Proposed", "Active", "Complete", "Failed" }) do
+		local list = script.state and script.state[SUBSIDY_LISTS[status]]
+		if list == nil and script.state_native then
+			local native = script.state_native:find(SUBSIDY_LISTS[status])
+			list = native and native:asTable()
+		end
+		local n = 0
+		for _, s in pairs(list or {}) do
+			n = n + 1
+			local data = s.data or {}
+			out["sub" .. fmt(s.uid)] = ("%s/%s/%sof%s"):format(status, fmt(s.completedTime or -1), fmt(data.delivered or -1),
+				fmt(data.toDeliver or -1))
+		end
+		out["sub_n_" .. status] = n
+	end
 end
 
 local function financeTable(interval)
@@ -189,13 +261,22 @@ local function modhubState()
 	return false, "no publish backend"
 end
 
--- One period's metrics as { key = value }. Each group runs on its own, so one failing engine call blanks only its keys.
+-- One period's metrics as { key = value }, windowed on [from, to] where a call takes a window. Each group runs on its
+-- own, so one failing engine call blanks only its keys.
 local function snapshot(from, to)
 	local m, util = {}, api.engine.util
 	local groups = {
 		function()
 			m.balance = balance()
-			m.gametime = to
+			m.gametime = gameTime()
+			m.overshoot_ms = m.gametime - to
+		end,
+		function()
+			m.player_window = util.finance.calculateBalance({ util.getPlayer() }, from, to, false)
+			m.player_window_mi = util.finance.calculateBalance({ util.getPlayer() }, from, to, true)
+		end,
+		function()
+			subsidies(m)
 		end,
 		function()
 			local cv = util.headquarters.getCompaniesValue()
@@ -275,7 +356,10 @@ local function probe(label, fn)
 end
 
 -- Starts a run. Returns the update and handleEvent the harness forwards to, or nil when the run cannot start.
-function e2e.start(arm, months, save)
+function e2e.start(armToken, months, save)
+	local arm, speedText = armToken:match("^(%a+)%-x(%d+)$")
+	arm = arm or armToken
+	local speedup = tonumber(speedText) or SPEEDUP
 	local keys = ARMS[arm]
 	if keys == nil or months == nil or months < 1 then
 		say(("abort: unknown arm %s or bad months %s"):format(tostring(arm), tostring(months)))
@@ -289,7 +373,7 @@ function e2e.start(arm, months, save)
 	local firstIndex = config.modOptions.firstIndex
 	local id = saveId(save)
 	local stage, async, frames, wait, t0, month, lastCheck = "idle", nil, 0, 0, nil, 0, 0
-	local monthLength
+	local monthLength, loadTime, slowed
 	local idleSince, lastIdleLog = os.time(), 0
 	local sweep = { index = 0, real = 0, game = 0, frames = 0 }
 
@@ -331,11 +415,12 @@ function e2e.start(arm, months, save)
 	end
 
 	local function onReady()
+		pcall(function() loadTime = gameTime() end)
 		probe("time", function()
 			return ("GAME_TIME=%s yearDuration=%s monthDuration=%s"):format(fmt(gameTime()),
 				fmt(api.util.getDefaultYearDuration()), fmt(api.util.getDefaultMonthDuration()))
 		end)
-		setSpeed(arm == "speed" and SWEEP[1] or SPEEDUP)
+		setSpeed(SETUP_SPEEDUP)
 		probe("balance before", function() return fmt(balance()) end)
 		probe("loans before", loanSummary)
 		probe("debt before", function() return fmt(api.engine.util.headquarters.getCompaniesValue().debt) end)
@@ -377,30 +462,65 @@ function e2e.start(arm, months, save)
 		stage, wait = "booking", SETTLE_FRAMES
 	end
 
-	local function begin()
+	local function align()
 		probe("balance after", function() return fmt(balance()) end)
 		local okT, err = pcall(function()
-			t0 = gameTime()
+			local now = gameTime()
+			t0 = (loadTime or now) + START_OFFSET_MS
+			if now > t0 then
+				say(("late start: setup ran past t0 by %d ms"):format(now - t0))
+				t0 = now
+			end
 			monthLength = api.util.getDefaultMonthDuration()
 		end)
 		if not okT then
 			fail("no game time", err)
 			return
 		end
+		stage = "aligning"
+	end
+
+	local function begin()
+		if gameTime() < t0 then
+			return
+		end
 		local m = snapshot(t0, t0)
-		say(("start arm=%s months=%d save=%s t0=%s %s"):format(arm, months, save, fmt(t0), kv(m)))
-		stage = arm == "speed" and "sweep" or "running"
+		say(("start arm=%s months=%d save=%s run_speedup=%d t0=%s %s"):format(arm, months, save, speedup, fmt(t0), kv(m)))
+		if arm == "probe" then
+			probe("loan take", function() return takeLoan(false) end)
+		end
+		if arm == "speed" then
+			stage = "sweep"
+		else
+			setSpeed(speedup)
+			stage = "running"
+		end
 	end
 
 	local function tick()
 		local now = gameTime()
-		if now < t0 + (month + 1) * monthLength then
+		local boundary = t0 + (month + 1) * monthLength
+		if now < boundary then
+			if not slowed and speedup > SETUP_SPEEDUP and now >= boundary - APPROACH_MS then
+				slowed = true
+				setSpeed(SETUP_SPEEDUP)
+			end
 			return
 		end
 		local from = t0 + month * monthLength
 		month = month + 1
-		local m = snapshot(from, now)
+		local m = snapshot(from, boundary)
 		say(("month=%d arm=%s %s"):format(month, arm, kv(m)))
+		if arm == "probe" then
+			probe("loans month=" .. month, loanLine)
+			if month == 7 then
+				probe("loan take", function() return takeLoan(true) end)
+			end
+		end
+		if slowed then
+			slowed = false
+			setSpeed(speedup)
+		end
 		if month >= months then
 			say(("done arm=%s months=%d"):format(arm, months))
 			finish()
@@ -515,13 +635,22 @@ function e2e.start(arm, months, save)
 				if stage == "repaying" then
 					topUp()
 				else
-					begin()
+					align()
 				end
 			end
-		elseif (stage == "running" or stage == "sweep" or stage == "steps") and frames - lastCheck >= CHECK_EVERY then
+		elseif stage == "aligning" then
+			local ok, err = pcall(begin)
+			if not ok then
+				fail("start", err)
+			end
+		elseif stage == "running" then
+			local ok, err = pcall(tick)
+			if not ok then
+				say("fail running: " .. tostring(err))
+			end
+		elseif (stage == "sweep" or stage == "steps") and frames - lastCheck >= CHECK_EVERY then
 			lastCheck = frames
-			local step = stage == "running" and tick or (stage == "sweep" and sweepStep or stepsStep)
-			local ok, err = pcall(step)
+			local ok, err = pcall(stage == "sweep" and sweepStep or stepsStep)
 			if not ok then
 				say(("fail %s: %s"):format(stage, tostring(err)))
 			end
@@ -534,7 +663,8 @@ function e2e.start(arm, months, save)
 		end
 	end
 
-	say(("handed over: arm=%s months=%d save=%s firstIndex=%s"):format(arm, months, save, tostring(firstIndex)))
+	say(("handed over: arm=%s months=%d speedup=%d save=%s firstIndex=%s"):format(arm, months, speedup, save,
+		tostring(firstIndex)))
 	return { update = update, handleEvent = handleEvent }
 end
 

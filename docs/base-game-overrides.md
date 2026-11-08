@@ -17,10 +17,11 @@ When anything stands down, the player hears about it. One in-game notice per fea
 | 3 | Infrastructure year cost index | `preRunFn` on `baseConfig.treeCostYearMultipliers` | 2 | was heavy | multiply each year by (first year / that year) to the power `flattenInfrastructureIndex`, instead of setting it flat, so another mod's scaling of the index survives |
 | 4 | Town Delivery rating | wrap `town_util.getRatingCargoDelivery` | 8 | heavy | swaps only the on-time share it reads. The game's ramp, levels and sensitivity stay. A self-check stands it down the moment the base calculation changes, and a missing target means no patch. Both leave base behaviour |
 | 5 | Vehicle price and running cost | `postRunFn` on `api.res.modelRep`, after the base game applies its difficulty cost scales the same way (`base/post_run_util.tl:54-81`), so the player's options reach it | 2 | was heavy | multipliers on the model's current costs (`cost_formula.multipliers`), never a set, so they stack with difficulty and other mods. Scale-1 base vehicles are untouched except the universal premium, and 30% of every authored scale survives |
-| 6 | Cash erosion | journal entry under `OTHER` | 1 | light, but a new cost | `inflation.erosion.enabled` off switch, 2% flat by default |
+| 6 | Cash erosion | journal entry under `OTHER` | 1 | light, but a new cost | `inflation.erosion.enabled` off switch, historic by default. Erodes net debt as a credit only while loans follow inflation |
 | 7 | Speed bonus and late penalty in the vehicle window, line window and game bar | the mod's own logbook entries on each vehicle, line and the world (`makeJournalLogEntryCmd`, the base `town_growth` pattern), shown by plugin cards on the base extension points | 1 | light | `display.enabled` off switch. A card that can't read its logbook says "No delivery times recorded yet." and the game bar readout hides |
+| 8 | Loan offer rates and interest | wrap `loan_util.createSmallLoan`, `createMediumLoan`, `createLargeLoan`, `createExtraLargeLoan` to set each new offer's `percentage` to a rate a year, then book the rest of that rate on the balance owed as `INTEREST` | 8 | medium | changes one field of a loan the base function built, nothing copied. `inflation.loans` off switch, also off with erosion off. A missing module or function means no patch and a notice. Base-priced loans, in whole percents, keep base terms. Unreadable loan state books no interest and erodes no debt |
 
-Rungs are Fleet Manager's compatibility ladder (its `docs/architecture.md`, "Compatibility"). Rung 8 is the only one past 3, and it has its own entry below.
+Rungs are Fleet Manager's compatibility ladder (its `docs/architecture.md`, "Compatibility"). Rows 4 and 8 are the only ones past rung 3, and each has its own entry below.
 
 ## 4 -- Town Delivery rating: GO, probe passed
 
@@ -43,3 +44,12 @@ Measured 2026-10-20: a game script loads `town_util` with `ug_require "/game_mec
 ## What a GO entry must state
 
 Why, how (with the base file and line), what breaks it, how a break shows, and what the feature falls back to. Same as Fleet Manager's register.
+
+## 8 -- Loan offer rates: probe pending
+
+**What.** `cash.script.lua` loads `loan_util` with `ug_require "/game_mechanics/finance/loan_util.tl"` and wraps the four offer functions. Each wrapper calls the base function, then sets the new loan's `percentage` to the rate a year from `loans.lua`. Amount, term, repayments and the half-yearly refresh stay the base game's (`finance/loan.script.tl`). Each erosion interval the script reads `obtainedLoans` from the base loan script's state and books the interest the base repayments don't cover as `INTEREST`.
+
+**Why.** The loan window labels `percentage` an annual rate, but the base game charges it once over the whole loan, with no link to the year. With debt eroding, a long loan at base rates would pay for itself. No event or config sets the offer rate.
+
+**Unproven.** That the base loan script shares the game-script Lua state where `cash.script.lua` patches, the way the towns script does for row 4, and that `getEntityForGameScript` reads its state from there. The probe reads `availableLoans` after an offer refresh, checks its `percentage` against `loans.lua`, and checks the `INTEREST` line.
+

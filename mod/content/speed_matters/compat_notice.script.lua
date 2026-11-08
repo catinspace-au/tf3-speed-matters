@@ -10,6 +10,11 @@ local MESSAGES = {
 		"A game update changed how deliveries are paid, so Speed Matters is paying the game's standard fares until the mod "
 			.. "is updated. Fast and slow deliveries earn the same again.",
 	},
+	loans = {
+		"Speed Matters: standard loan rates",
+		"A game update changed how loans are offered, so Speed Matters is leaving loan interest to the game until the mod "
+			.. "is updated. The rest of the mod still works.",
+	},
 	cash = {
 		"Speed Matters: no cash erosion",
 		"A game update changed the company accounts, so Speed Matters has stopped charging inflation on money in the bank "

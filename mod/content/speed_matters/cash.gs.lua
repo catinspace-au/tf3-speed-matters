@@ -1,4 +1,4 @@
--- Game script descriptor for the idle cash booker, the same shape as fare.gs.lua.
+-- Game script descriptor for the idle cash booker, laid out like fare.gs.lua.
 function data()
 	return {
 		updateScript = {

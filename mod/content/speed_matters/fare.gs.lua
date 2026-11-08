@@ -1,4 +1,4 @@
--- Game script descriptor for the fare adapter, the same shape as the shipped arrival_tracker.gs.lua.
+-- Game script descriptor for the fare adapter, laid out like the shipped arrival_tracker.gs.lua.
 function data()
 	return {
 		updateScript = {

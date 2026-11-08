@@ -28,6 +28,7 @@
         "speed_matters/gui/line_card.script.lua",
         "speed_matters/gui/vehicle_card.res.lua",
         "speed_matters/gui/vehicle_card.script.lua",
+        "speed_matters/loans.lua",
         "speed_matters/model_costs.lua",
         "speed_matters/options.lua",
         "speed_matters/reference_speed.lua",

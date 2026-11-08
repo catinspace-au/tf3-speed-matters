@@ -51,7 +51,7 @@ No shipped `.tl` uses `<close>`, `//`, `goto`, `where` or `macroexp`.
 
 ## The module pattern
 
-One shape, used by 2,121 `ug_require` calls in 389 files against 2 plain `require`s:
+One pattern, used by 2,121 `ug_require` calls in 389 files against 2 plain `require`s:
 
 ```lua
 -- base/tealdef/gui/line_vehicle_mgmt/vehicle_util.d.tl:3 -- declaration
@@ -129,7 +129,7 @@ A mod with its own declarations adds its `tealdef/` to `include_dir` and `requir
 
 Whether the loader accepts a resource descriptor written as `.tl` is UNVERIFIED.
 
-The two `.script` forms differ in shape:
+The two `.script` forms differ:
 
 - `.script.lua` wraps its table in `function data() ... end` -- all 13, e.g. `mods/release/urbangames_vehicles_no_end_year/content/mod.script.lua:1`
 - `.script.tl` returns the table at module scope -- none of 126 defines `data()`, e.g. `mods/release/urbangames_no_costs/content/mod.script.tl:2-8`

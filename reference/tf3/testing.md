@@ -9,7 +9,7 @@ The governing fact: **most of this mod is pure arithmetic over curves.** Fuel pr
 | Layer | Needs the game? | Speed | Covers |
 |---|---|---|---|
 | 1. Pure module tests | no | milliseconds | Curve evaluation, wedge arithmetic, DMSMS tiers, discount curves, classification, refit distributions |
-| 2. Fixture tests against the real API shape | no | seconds | Data loaded from `reference/data/`, table shapes, year coverage, no gaps where a curve is expected |
+| 2. Fixture tests against the real API structure | no | seconds | Data loaded from `reference/data/`, table layouts, year coverage, no gaps where a curve is expected |
 | 3. In-game harness mod | yes, scripted | a minute | Hook firing, command acceptance, state persistence, per-vehicle reads |
 | 4. Manual play | yes, by hand | slow | Balance, feel, anything visual |
 
@@ -122,7 +122,7 @@ These run in the same harness as layer 1 and catch the class of error that only 
 
 ## Layer 3 -- the in-game harness
 
-Three things make the game scriptable enough to be useful.
+These make the game scriptable enough to be useful.
 
 **The staging area loads a mod as a development mod**, so there is no packaging step between an edit and a run:
 
@@ -205,17 +205,17 @@ Two commands remove most of the waiting:
 
 A savegame with a known fleet, loaded repeatedly, is the equivalent of a test fixture. Build one with a deliberate spread -- a new vehicle, a mid-life one, an ageing one, one of a type still in production and one of a type long discontinued, across several carriers -- and every ageing and DMSMS assertion has something real to run against.
 
-The base game keeps savegames under `base/savegames/`, and individual mods ship their own `savegames/` directories, so a mod carrying its own test fixture is an established shape.
+The base game keeps savegames under `base/savegames/`, and individual mods ship their own `savegames/` directories, so a mod carrying its own test fixture is an established pattern.
 
-Commit the fixture savegame if it is small. A fixture that has to be rebuilt by hand before each test run is manual churn by another name.
+Commit the fixture savegame if it is small, so nobody rebuilds it by hand before each test run.
 
 ## What cannot be automated
 
-Honest boundaries, so nobody builds a harness for something that will not work.
+What a harness cannot cover, so nobody builds one for it.
 
 - **The game is not headless.** There is no documented way to run it without a window, so layer 3 always needs a real session on a real desktop. It can be scripted, but not run on a remote box or in CI.
 - **Anything visual.** Whether the age gauge reads clearly at normal zoom, whether the tombstone is legible, whether a colour ramp is distinguishable -- these need eyes. Screenshot comparison would be brittle against a 3D scene with a moving camera.
-- **Balance and feel.** Whether a cost curve makes a decision interesting or tedious is the whole point of the mod and cannot be asserted.
+- **Balance and feel.** Whether a cost curve makes a decision interesting or tedious cannot be asserted.
 - **Performance under real load.** A frame-time budget can be measured in-game and logged, so this is semi-automatable -- log the sweep duration every cycle and assert a ceiling -- but the load itself has to be a real large save.
 
 ## The loop, end to end

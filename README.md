@@ -12,6 +12,7 @@ This mod flips it round:
 - What counts as "fast" rises as faster vehicles come onto the market, so the old fleet slowly stops cutting it.
 - Towns judge your deliveries on the same smooth scale, not on a straight on-time-or-late flag.
 - Costs and income move together. The only thing inflation eats is cash sitting idle in the bank, so go spend it.
+- Loan interest follows inflation, fixed when you take the loan, and inflation shrinks your debt too. Same as real life.
 - One formula prices every vehicle on what it can do, modded ones included. No more universal truck from 1924 that's the best buy forever.
 
 Bricks don't care how long they take. Lettuce does. So each cargo gets its own curve.

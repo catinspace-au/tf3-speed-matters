@@ -78,10 +78,18 @@ function erosion.rate(year, cfg)
 	return cfg.ratePerYear
 end
 
--- What a stretch of `intervalYears` ending in `year` takes from a balance. Debt is never charged.
-function erosion.charge(balance, year, intervalYears, cfg)
+-- What inflation acts on. Debt only erodes while loans pay an inflation-linked rate, or borrowing would pay.
+function erosion.position(balance, debt, loansFollowInflation)
+	if loansFollowInflation then
+		return balance - (debt or 0)
+	end
+	return math.max(0, balance)
+end
+
+-- What a stretch of `intervalYears` ending in `year` takes from a position. Negative for net debt, a credit.
+function erosion.charge(position, year, intervalYears, cfg)
 	local rate = erosion.rate(year - intervalYears / 2, cfg)
-	return math.max(0, balance) * (1 - math.exp(-rate * intervalYears))
+	return position * (1 - math.exp(-rate * intervalYears))
 end
 
 return erosion

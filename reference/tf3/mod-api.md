@@ -10,7 +10,7 @@ The install is the authoritative source:
 
 Steam appid 3493540. Native macOS, Apple Silicon only, Vulkan through MoltenVK. Paths below are relative to that directory.
 
-The community-built reference at <https://tf3-docs.transportfever.net/en/> is generated from the same declarations and is easier to browse than the official wiki, whose Game Scripts and User Interface chapters are still marked Coming Soon. The official modding manual is <https://wiki.transportfever3.com/doku.php?id=modding:start>.
+The community-built reference at <https://tf3-docs.transportfever.net/en/> is generated from the same declarations and is easier to browse than the official wiki, whose Game Scripts and User Interface chapters are placeholders. The official modding manual is <https://wiki.transportfever3.com/doku.php?id=modding:start>.
 
 ## Capability verdict
 
@@ -70,7 +70,7 @@ What this mod needs, against what the API provides. **Proven** means a shipped m
 | Can a shipped UI card be hidden? | Replacing the Balance card rather than duplicating it. `getPlugins` collects every descriptor unconditionally, so the plugin system offers no suppression |
 | What separates `Maintenance.VEHICLE` from `VEHICLE_MAINTENANCE`? | Which category a booked cost belongs in |
 
-**Fuel is the one that bites.** It does not exist, so the whole of it is invention rather than adjustment -- a cost to compute, a line to book, and a number to surface, with nothing in the game to lean on. Availability is the second: without a breakdown concept, old vehicles stopping more often has no primitive behind it.
+**Fuel is the hardest of these.** It does not exist, so the whole of it is invention rather than adjustment -- a cost to compute, a line to book, and a number to surface, with nothing in the game to lean on. Availability is the second: without a breakdown concept, old vehicles stopping more often has no primitive behind it.
 
 ## Things that LOOK usable and are not
 
@@ -83,11 +83,11 @@ What this mod needs, against what the API provides. **Proven** means a shipped m
 | `topSpeedMaintenanceFactorPenaltyPerLevel` | Appears in NO shipped `.mdl`, so condition may not slow base vehicles at all today |
 | `loadEconomy` for vehicle cost | It carries cargo chains, not vehicle cost. Cost reaches a mod through `loadModel` or `postRunFn` with `api.res.modelRep` |
 
-## The shape of it
+## Structure
 
 Mods are written in **Teal**, the statically-typed dialect of Lua. The compiler ships inside the game at `base/content/base.zip!base/tl.lua` (Teal 0.24.1 plus a small patch), so a `.tl` file loads with no build step. The runtime is Lua 5.2.2 (`tech-stack.md`, `teal.md`). Syntax checks use `luajit -bl` as the closest local interpreter, never `luac` 5.4.
 
-The API splits cleanly in two, and the split is the single most important thing to understand:
+The API splits in two:
 
 | Surface | Access | What it is |
 |---|---|---|
@@ -108,7 +108,7 @@ Scale of what ships: 16 files and roughly 14,000 lines under `api/tealdef/`, plu
 | `runScript` | during load | `captureParams, settings` |
 | `postRunScript` | after resource load | `captureParams, configDict, allModParams` |
 
-**`captureParams` comes FIRST, ahead of what the wiki documents.** The wiki lists `preRunFn(configDict, allModParams, baseConfig)`. The shipped first-party mod at `mods/release/urbangames_no_costs/content/mod.script.tl` has `captureParams` before those, and a second shipped mod confirms the same shape on `postRunFn`. Trust the shipped code.
+**`captureParams` comes FIRST, ahead of what the wiki documents.** The wiki lists `preRunFn(configDict, allModParams, baseConfig)`. The shipped first-party mod at `mods/release/urbangames_no_costs/content/mod.script.tl` has `captureParams` before those, and a second shipped mod confirms the same signature on `postRunFn`. Trust the shipped code.
 
 `mod.json` also carries `params`, `options`, `dependencies`, `incompatibilities`, `revision`, `severityAdd` and `severityRemove`.
 
@@ -330,7 +330,7 @@ api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Notifications", "add"
 }))
 ```
 
-The type needs two mod files side by side. `my_notice.res.lua` returns `{ type = "notification", data = { guiType = "Caution", label = "...", initiallyIgnoredType = false } }`, and the game finds it by swapping `.script` for `.res` (`notification_util.tl:12-27`). `guiType` is one of `Info`, `Caution`, `Problem`, `Opportunity`, `Achievement`. `my_notice.script.lua` gives the GUI `useDataState(params)`, returning `{ title, description, icon }` plus optional `onClick` and `soundOnMount`. The GUI calls it as `type .. "@useDataState"` (`notification_popups.tl:62`). The `Notifications` script drops every `add` while notifications are paused. UNTESTED in game: the plain `.lua` type script's `function data()` shape, which follows the game scripts.
+The type needs two mod files side by side. `my_notice.res.lua` returns `{ type = "notification", data = { guiType = "Caution", label = "...", initiallyIgnoredType = false } }`, and the game finds it by swapping `.script` for `.res` (`notification_util.tl:12-27`). `guiType` is one of `Info`, `Caution`, `Problem`, `Opportunity`, `Achievement`. `my_notice.script.lua` gives the GUI `useDataState(params)`, returning `{ title, description, icon }` plus optional `onClick` and `soundOnMount`. The GUI calls it as `type .. "@useDataState"` (`notification_popups.tl:62`). The `Notifications` script drops every `add` while notifications are paused. UNTESTED in game: the plain `.lua` type script's `function data()` form, which follows the game scripts.
 
 **`api.cmd.debug.makeMaintenanceCostUpdateCmd(maintenanceCostEntity, amount, resetAccumulatedCost)` exists but sits inside a `Debug` record**, alongside `makeSimPersonSetStateCmd`, `makeSimPersonSetHappiness`, `makeComponentExchangeCmd`, `makeStockSetCargoAmountCmd`, `makeGamePerformSimulationStepsCmd` and `makeClearLogbooksCmd`. Whether the debug record is callable in a normal game is UNTESTED. Booking a journal entry is the production route and needs no such gamble.
 
@@ -455,7 +455,7 @@ Age is the other axis:
 agePercent = math.max(0, mathutil.round((currentGameTime - purchaseTime) / lifetime * 100))
 ```
 
-`gui/line_vehicle_mgmt/vehicle_util.tl:297-314`. Two properties matter. It is **self-scaling** -- `lifetime` is that model's own, from `getMinPurchaseTimeAndLifespan`, so a truck and a locomotive both read 50 at half their design life. And it is **clamped only below**, so values over 100 are genuinely past design life.
+`gui/line_vehicle_mgmt/vehicle_util.tl:297-314`. Two properties matter. It is **self-scaling** -- `lifetime` is that model's own, from `getMinPurchaseTimeAndLifespan`, so a truck and a locomotive both read 50 at half their design life. And it is **clamped only below**, so values over 100 are past design life.
 
 `getAge` also returns `timeRemaining`, which is nil once the vehicle is past its lifespan -- a second ready-made signal for the same thing.
 
@@ -682,7 +682,7 @@ A mod in development goes in the staging area, where the game loads it as a deve
 
 Verified on this Mac: a symlink in `staging_area/` named for the mod id, pointing at the repo's `mod/` directory, loads as a development mod, so an edit in the repo is live with no copy step. Fleet Manager has run this way since 2026-10-16 (`staging_area/catinspace_fleet_manager_1 -> /Volumes/projects/tf3-fleet-manager/mod`).
 
-Returning to the main menu and reloading a savegame picks up changes without a restart. The game auto-reloads mod scripts and gives up after three consecutive failures.
+Returning to the main menu and reloading a savegame mixes old and new code, so an edit needs a quit and relaunch (`testing.md`, "An edit needs a restart"). The game auto-reloads mod scripts and gives up after three consecutive failures.
 
 Errors surface as a red in-game screen with a copy-to-clipboard button, and in `.../3493540/local/crash_dump/stdout.txt`. Log with `log.message()`, `log.warning()` and `log.error()`, prefixed with the mod name. `debugPrint(table)` prints a table's structure.
 
@@ -708,7 +708,6 @@ Settling any of these needs a test probe in the game, not more reading.
 | What distinguishes `Maintenance.VEHICLE` from `Maintenance.VEHICLE_MAINTENANCE`? | Decides which category a booked cost belongs in |
 | Is the `app.saveUserdata` three-folder whitelist the only file-write path? | Everything about persisting outside the savegame depends on it |
 | Does a persistent world-space overlay perform acceptably over a large fleet? | No shipped mod does this, so there is no precedent to measure against |
-| What is the real macOS staging-area path? | One `ls` |
 | Does load order govern resource overrides as well as interface replacement? | Compatibility with other vehicle mods |
 
 *Sources: the game's own `api/tealdef/` and `base/tealdef/` declarations and shipped `mods/release/` content, read 2026-10-16. Practitioner measurements and traps from published TF3 mod repositories and their documentation, retrieved 2026-10-16.*

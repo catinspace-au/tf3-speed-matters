@@ -1,4 +1,4 @@
--- Vehicle price and running cost from what a vehicle can do. Shared with Fleet Manager, synced by hand.
+-- Vehicle price and running cost from what a vehicle can do. Meant to be shared with Fleet Manager, synced by hand.
 -- The maths is in Speed Matters' docs/architecture.md. Every coefficient comes in from config.
 local costFormula = {}
 
@@ -35,8 +35,6 @@ function costFormula.raw(m, base)
 	return v * (capacity + traction) * base.c * base.railShare
 end
 
--- How far the vehicle's own costs sit from the formula: its authored scale, or for an explicitly
--- priced vehicle, authored over formula. 1 when there's nothing to compare.
 -- A model with no launch year (yearFrom 0, always on sale) gets no era adjustment.
 local function eraFactor(m, cfg)
 	if (m.yearFrom or 0) <= 0 then
@@ -45,6 +43,8 @@ local function eraFactor(m, cfg)
 	return math.exp(-cfg.eraRate * (m.yearFrom - cfg.eraBaseYear))
 end
 
+-- How far the vehicle's own costs sit from the formula: its authored scale, or for an explicitly
+-- priced vehicle, authored over formula. 1 when there's nothing to compare.
 local function ratio(authored, formula, scale)
 	if authored ~= nil and authored > 0 and formula > 0 then
 		return authored / formula

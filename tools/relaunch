@@ -114,7 +114,7 @@ def main() -> int:
         encoding="utf-8",
     )
     print(
-        f"launched, loading {save}. Wait with: hyperi-ai wait --cmd tools/loaded --timeout 30m"
+        f"launched, loading {save}. Wait with: hyperi-ai watch --cmd tools/loaded --ttl 30m"
     )
     return 0
 

@@ -88,7 +88,7 @@ return {
 		erosion = {
 			enabled = true,
 			-- "flat", "historic" or "random".
-			mode = "flat",
+			mode = "historic",
 			-- The flat rate, and the mean the random mode wanders around.
 			ratePerYear = 0.02,
 			intervalDays = 30,
@@ -98,13 +98,26 @@ return {
 				cpi = { { 1850, 25.0 }, { 1900, 25.0 }, { 1950, 72.3 }, { 2000, 517.5 }, { 2025, 967.5 } },
 			},
 		},
+		-- New loan offers charge inflation at the offer plus a real rate a year, fixed for the loan's life, on the
+		-- balance still owed. Bigger loans draw from a higher { low, high } band, half the base game's labels. Debt then
+		-- erodes with inflation like cash. Needs erosion on, since the rate follows its curve.
+		loans = {
+			enabled = true,
+			scale = 1,
+			realRate = {
+				Small = { 0.015, 0.025 },
+				Medium = { 0.025, 0.04 },
+				Large = { 0.04, 0.05 },
+				ExtraLarge = { 0.05, 0.06 },
+			},
+		},
 	},
 
-	-- How much the game scripts log: every one of the first N, then one in every logEvery.
 	-- The speed bonus and late penalty written to vehicle, line and world logbooks for the in-game cards, every
 	-- flushDays of game time.
 	display = { enabled = true, flushDays = 7 },
 
+	-- How much the game scripts log: every one of the first logFirst, then one in every logEvery.
 	-- cashNoticeAfter counts failed monthly bookings, so 3 is a quarter of a year.
 	diagnostics = { logFirst = 20, logEvery = 200, cashNoticeAfter = 3 },
 

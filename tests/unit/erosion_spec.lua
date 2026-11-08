@@ -17,8 +17,15 @@ describe("erosion charge", function()
 		assert.are.near(1000000 * (1 - math.exp(-0.02)), charge, 1e-6)
 	end)
 
-	it("never charges debt", function()
-		assert.are.equal(0, erosion.charge(-500000, 1950, 1, with("flat")))
+	it("leaves debt alone while loans keep base game rates", function()
+		assert.are.equal(0, erosion.position(-500000, 0, false))
+		assert.are.equal(1000000, erosion.position(1000000, 4000000, false))
+	end)
+
+	it("erodes net debt as a credit while loans follow inflation", function()
+		local position = erosion.position(1000000, 4000000, true)
+		assert.are.equal(-3000000, position)
+		assert.are.near(-3000000 * (1 - math.exp(-0.02)), erosion.charge(position, 1950, 1, with("flat")), 1e-6)
 	end)
 
 	it("charges in proportion to the interval", function()

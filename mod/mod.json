@@ -389,7 +389,7 @@
             "yearTo": 0
         },
         {
-            "defaultIndex": 1,
+            "defaultIndex": 2,
             "group": "Inflation",
             "key": "inflation.erosion",
             "name": "Inflation: idle cash erosion",
@@ -432,6 +432,22 @@
                 "0.0075",
                 "0.015",
                 "0.03"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Inflation",
+            "key": "inflation.loans",
+            "name": "Inflation: loan interest follows inflation",
+            "tooltip": "New loans charge inflation plus a real rate a year, bigger loans more, fixed for the loan. Debt shrinks with inflation.",
+            "uiType": "ComboBox",
+            "values": [
+                "Base game",
+                "Low",
+                "Normal",
+                "High"
             ],
             "yearFrom": 0,
             "yearTo": 0

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exits 0 once TF3 has loaded the version tools/stage last stamped, so a wait for the game needs nobody to say so.
 #
-#   hyperi-ai wait --cmd tools/loaded --timeout 30m     (backgrounded)
+#   hyperi-ai watch --cmd tools/loaded --ttl 30m     (backgrounded)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -56,7 +56,7 @@ Rank names are `company_static_util.tl:7-22`, rank 15 is "Tycoon".
 **Changing it**:
 
 - Player setting "None" removes it with no code [M: `company_progression_util.tl:36-38` returns nil when the factor is 1].
-- A mod `postRunFn` can write `ticketPriceMultiplierAtMaxLevel = 1` with `api.res.genericRep.get(...):setData(...)`, the exact shape `urbangames_tycoon` uses on the same res. A mod `postRunFn` runs after the base one, so the write survives: measured in game 2026-10-21, it read 0.75 before writing 1, and the fare script saw 1 at runtime (P5).
+- A mod `postRunFn` can write `ticketPriceMultiplierAtMaxLevel = 1` with `api.res.genericRep.get(...):setData(...)`, the same form `urbangames_tycoon` uses on the same res. A mod `postRunFn` runs after the base one, so the write survives: measured in game 2026-10-21, it read 0.75 before writing 1, and the fare script saw 1 at runtime (P5).
 - A mod game script can also answer `OnCalcTicketPrice` with its own multiplier. How the engine combines several handlers' returns is not in Lua (probe P1).
 
 ## Cost index by year
@@ -164,30 +164,30 @@ Presets [M], `base.zip:base/difficulty_util.tl:90-199`, buttons `gui.zip:gui/men
 
 PROVEN = a shipped mod or base code does it through the same surface a mod gets. DECLARED = typed and present, no shipped mod does it. BLOCKED = no surface.
 
-| Lever | Rung | Moves | Status | Evidence | Fleet-manager overlap |
+| Lever | Rung | Moves | Status | Evidence | Fleet Manager overlap |
 |---|---|---|---|---|---|
 | Player setting Inflation = None | 1 | Removes rank cut | PROVEN | `company_progression_util.tl:36-38` | none |
 | `baseConfig.treeCostYearMultipliers` in `preRunFn` | 2 | The infrastructure year index: flatten, reshape, or replace with a CPI series | PROVEN by base, mod ordering proven by `urbangames_no_costs` (sets `noCosts` after base sets it false, `mod.script.tl:82`) | `mod.script.tl:92-100`, `type.d.tl:3717` | none planned. Becomes the shared year index if both mods read it |
 | `baseConfig.costs.vehicleMaintenanceScale`, `vehiclePurchaseCostScale` in `preRunFn` | 2 | One global vehicle cost scalar, all vehicles incl. third-party | PROVEN pattern: `urbangames_campaign_mission_04` multiplies `costs.infrastructureMaintenanceScale` (`content/mod.script.tl:21`) | consumed at `post_run_util.tl:29-30,81` | low |
 | `baseConfig.economy.cargoIncomeScript.params.difficultyFactor` and passenger twin in `preRunFn` | 2 | One global income scalar | PROVEN: campaign missions 02-08 set it (`mission_04 content/mod.script.tl:10-15`) | `cargo_income.script.lua:12,16` | none. Shared with the delivery-time work |
 | `cargoIncomeScript.fileName` replacement in `preRunFn` | 2 | Whole income formula | DECLARED (base sets it at `mod.script.tl:174-175`). Last writer wins | -- | none. Shared with the delivery-time work |
-| `baseConfig.advancedOptions.vehicleMaintenance*Effect` in `preRunFn` | 2 | Condition penalty strength | DECLARED, base sets it | `mod.script.tl:243-245` | MEDIUM: fleet-manager "tunes the shipped penalties through config" (`docs/architecture.md`, Refusals) |
-| Company res `ticketPriceMultiplierAtMaxLevel` in `postRunFn` | 2-3 | Rank cut | PROVEN shape (`urbangames_tycoon` writes this res). Ordering after base `postRunFn` unproven | `mod.script.tl:694-697` | none |
-| `addModifier("loadModel")` on cost and maintenance | 3 | Per-model price and running cost, third-party vehicles too | PROVEN hook (`urbangames_vehicles_no_end_year`). Write order-independent: scale `priceScale`/`runningCostScale` when the value is -1, else scale the value, as `post_run_util.tl:62-75` does | `mod.lua:142-152` runs modifiers in registration order | HIGH: fleet-manager S3.T2 plans `loadModel` on `runningCosts`/`runningCostScale` |
+| `baseConfig.advancedOptions.vehicleMaintenance*Effect` in `preRunFn` | 2 | Condition penalty strength | DECLARED, base sets it | `mod.script.tl:243-245` | MEDIUM: Fleet Manager "tunes the shipped penalties through config" (`docs/architecture.md`, Refusals) |
+| Company res `ticketPriceMultiplierAtMaxLevel` in `postRunFn` | 2-3 | Rank cut | PROVEN pattern (`urbangames_tycoon` writes this res). Ordering after base `postRunFn` unproven | `mod.script.tl:694-697` | none |
+| `addModifier("loadModel")` on cost and maintenance | 3 | Per-model price and running cost, third-party vehicles too | PROVEN hook (`urbangames_vehicles_no_end_year`). Write order-independent: scale `priceScale`/`runningCostScale` when the value is -1, else scale the value, as `post_run_util.tl:62-75` does | `mod.lua:142-152` runs modifiers in registration order | HIGH: Fleet Manager plans `loadModel` on `runningCosts`/`runningCostScale` |
 | `postRunFn` sweep of `api.res.modelRep` | 3 | Same, after every conversion has run | PROVEN by base (`post_run_util.tl:54-81`) | -- | HIGH, same fields |
 | `addModifier("loadConstruction")` setting `costsYearProgression` | 3 | Opt a construction in or out of the year index | DECLARED (`type.d.tl:1724`) | -- | none |
 | `addModifier("loadCargoType")` pointing a cargo at a time-dependent income function | 3 | Per-cargo income | DECLARED, unexercised | `cargotype.script.lua:14-49` | none. Delivery-time work |
 | Game script answering `OnCalcTicketPrice` | 5 | Per-delivery income multiplier, could carry a year index | PROVEN for base scripts and subsidies. Mods ship game scripts (`urbangames_campaign_mission_01/_content.json:2976`). Composition of several returns UNKNOWN | `company_growth.script.tl:159-170` | none. Delivery-time work likely uses it too |
 | Journal entry, `makeJournalBookAssetCmd` | 1 (production API) | Any flat charge or credit: cash erosion, income top-up, vehicle surcharge | PROVEN in shipped mods (`urbangames_campaign_mission_02 .../everything.tl:43-48`, type OTHER) and base (`finance/loan.script.tl:101-103`) | -- | HIGH if booked per vehicle under MAINTENANCE. None under OTHER |
 | Subsidy and loan year curves | 8 | Their own year indexes | Only by wrapping cached `finances_util` / `loan_util` | `finances_util.tl:87-90`, `loan_util.tl:7-10` | none |
-| Per-instance vehicle cost at runtime | -- | -- | BLOCKED: not in `Modifiers`, only a debug command | fleet-manager `mod-api.md` Blocked table | -- |
+| Per-instance vehicle cost at runtime | -- | -- | BLOCKED: not in `Modifiers`, only a debug command | Fleet Manager `mod-api.md` Blocked table | -- |
 
 ## Inflation design options
 
 | Option | What it changes | For | Against |
 |---|---|---|---|
-| A. Real terms plus cash erosion | Flatten `treeCostYearMultipliers` (rung 2), rank cut off, then book a periodic OTHER entry of minus inflation rate times the net balance | Two rung-2 edits and one journal line. Vehicles and delivery income are ALREADY constant-price, so this brings the one inflating flow back into line. Same economics as "index everything": idle cash loses value, nothing else does. Matches fleet-manager's constant-2025-dollar fuel. A variable or historical rate drives only the erosion line | Prices never read as historical dollars. Subsidies (4x) and loans (6x) still inflate unless wrapped at rung 8. Flattening makes 2020 infrastructure 1/6 of today's cost, a balance call |
-| B. Nominal everywhere | Set `treeCostYearMultipliers` to the chosen CPI curve. Income times the same index per delivery. Vehicle price and running cost times the index at runtime | Prices read as real historical dollars. Subsidies and loans already roughly track | Income hook composition unproven (P1). Vehicles have NO runtime cost lever, so they need a per-vehicle journal surcharge, which is fleet-manager's ground. Fleet-manager's fuel must then be re-inflated |
+| A. Real terms plus cash erosion | Flatten `treeCostYearMultipliers` (rung 2), rank cut off, then book a periodic OTHER entry of minus inflation rate times the net balance | Two rung-2 edits and one journal line. Vehicles and delivery income are ALREADY constant-price, so this brings the one inflating flow back into line. Same economics as "index everything": idle cash loses value, nothing else does. Matches Fleet Manager's constant-2025-dollar fuel. A variable or historical rate drives only the erosion line | Prices never read as historical dollars. Subsidies (4x) and loans (6x) still inflate unless wrapped at rung 8. Flattening makes 2020 infrastructure 1/6 of today's cost, a balance call |
+| B. Nominal everywhere | Set `treeCostYearMultipliers` to the chosen CPI curve. Income times the same index per delivery. Vehicle price and running cost times the index at runtime | Prices read as real historical dollars. Subsidies and loans already roughly track | Income hook composition unproven (P1). Vehicles have NO runtime cost lever, so they need a per-vehicle journal surcharge, which is Fleet Manager's ground. Fleet Manager's fuel must then be re-inflated |
 | C. Nominal for infrastructure and income, vehicles priced by model vintage at load | B without the runtime vehicle sweep, using CPI at `yearFrom` | No per-vehicle runtime code | An old model keeps its old nominal price and running cost while income inflates, so old vehicles get cheaper every year. Directly works against the modernisation goal |
 | D. Income indexed to the existing curve, nothing else | Income times `getCostMultiplierForYear(treeCostYearMultipliers, year)` | One hook | Vehicles stay flat while income rises 6x, so the late game turns easily profitable |
 
@@ -202,16 +202,16 @@ PROVEN = a shipped mod or base code does it through the same surface a mod gets.
 
 [C] The video was recorded on Very Hard, or with every cost slider at 150%. Five independent figures fit a 1.5 factor exactly. Disproved by the creator's settings screen.
 
-## Collision risk with fleet-manager
+## Collision risk with Fleet Manager
 
-- **HIGH, `loadModel` on `runningCosts`/`runningCostScale`.** Fleet-manager plans to remove a fuel share there. If either mod SETS a value, the later one silently wins. Contract: both only multiply, written order-independently. Or speed-matters' per-model curve switches off when fleet-manager is present.
-- **HIGH, per-vehicle journal under MAINTENANCE.** Fleet-manager's whole cost model (`docs/architecture.md`, "Charging a fuel cost"). Speed-matters should book nothing per vehicle, and only OTHER for cash erosion.
-- **MEDIUM, `advancedOptions.vehicleMaintenance*Effect`.** Fleet-manager plans to tune the shipped penalties. Multiply, never set.
-- **SEMANTIC, the currency basis.** Fleet-manager prices fuel in constant 2025 US dollars, deflated with the Minneapolis Fed CPI (`reference/docs/fuel-economics.md:459`). Option A keeps both mods in real terms. Option B forces fleet-manager to inflate fuel by speed-matters' index.
-- **Low:** `treeCostYearMultipliers`, `baseConfig.costs.vehicle*Scale`, the company res, `OnCalcTicketPrice`. Fleet-manager plans none of them.
-- **Detection:** no shipped code shows how one mod sees another is active. `allModParams` in `preRunFn` is keyed by mod id, and fleet-manager declares `params: null` (`mod/mod.json`), so it may not appear (probe P9).
+- **HIGH, `loadModel` on `runningCosts`/`runningCostScale`.** Fleet Manager plans to remove a fuel share there. If either mod SETS a value, the later one silently wins. Contract: both only multiply, written order-independently. Or Speed Matters' per-model curve switches off when Fleet Manager is present.
+- **HIGH, per-vehicle journal under MAINTENANCE.** Fleet Manager's whole cost model (`docs/architecture.md`, "Charging a fuel cost"). Speed Matters should book nothing per vehicle, and only OTHER for cash erosion.
+- **MEDIUM, `advancedOptions.vehicleMaintenance*Effect`.** Fleet Manager plans to tune the shipped penalties. Multiply, never set.
+- **SEMANTIC, the currency basis.** Fleet Manager prices fuel in constant 2025 US dollars, deflated with the Minneapolis Fed CPI (`reference/docs/fuel-economics.md:459`). Option A keeps both mods in real terms. Option B forces Fleet Manager to inflate fuel by Speed Matters' index.
+- **Low:** `treeCostYearMultipliers`, `baseConfig.costs.vehicle*Scale`, the company res, `OnCalcTicketPrice`. Fleet Manager plans none of them.
+- **Detection:** no shipped code shows how one mod sees another is active. `allModParams` in `preRunFn` is keyed by mod id, and Fleet Manager declares `params: null` (`mod/mod.json`), so it may not appear (probe P9).
 
-## UNEXPECTED FINDINGS
+## Other findings
 
 - TF3 runs on a mixed currency basis. Vehicles and delivery income are constant-price, infrastructure inflates 6x, subsidies 4x, loan offers 6x, on three unrelated hard-coded curves. Only the infrastructure curve is configurable.
 - The vehicle cost formula already halves every running cost "to account ticket price reduction per company level" (`model_metadata_util.lua:508`), sized to the res default of 0.5. Removing the rank cut lifts late-game margins by up to 1/0.75 on Normal and 2x on Very High.
@@ -220,9 +220,9 @@ PROVEN = a shipped mod or base code does it through the same surface a mod gets.
 - Station modules are priced at the year the station was BUILT (`construction.tl:3710-3718`). Extending an old station is cheap.
 - `post_run_util.tl:72` rounds a scale factor, so a 0.75 or 1.25 vehicle maintenance setting would become 1 for any vehicle still at `runningCosts = -1` at that point. Latent for shipped vehicles.
 - Two different day lengths in shipped code: the cost formula assumes 4 s a day (`model_metadata_util.lua:502`), `cargotype.script.lua:3` assumes 2,000 ms. One of them misstates "per year" (probe P10).
-- Journal labels settle fleet-manager's open question in name: `Maintenance.VEHICLE` is "Running Costs Vehicles" and `VEHICLE_MAINTENANCE` is "Maintenance Vehicles" (`finances_util.tl:64-75`). Which engine flow books into each is still a probe.
-- Fleet-manager's figure of 321 shipped vehicles is 334 here: 311 base plus 23 DLC, all at `price = -1` and `runningCosts = -1`.
-- For the delivery-time work, not chased: `cargotype.script.lua:14-49` ships three time-dependent income functions taking `timeInMs` (`logisticDecayFn`, `stoneFn`, `constructionMaterialsFn`), and all 46 cargo files use `constantFn` (passengers use the constant `passengersFn`). `calcPassengerIncomeFn` multiplies by `0.5 + vehiclePriceFactor`, and no shipped `.mdl` authors `priceFactor`. `towns.script.tl:425` reads on-time status per delivery through `api.engine.util.cargo.isGoodQuality(simEntity)` inside `OnCalcTicketPrice`.
+- Journal labels settle Fleet Manager's open question in name: `Maintenance.VEHICLE` is "Running Costs Vehicles" and `VEHICLE_MAINTENANCE` is "Maintenance Vehicles" (`finances_util.tl:64-75`). Which engine flow books into each is still a probe.
+- Fleet Manager's figure of 321 shipped vehicles is 334 here: 311 base plus 23 DLC, all at `price = -1` and `runningCosts = -1`.
+- Not followed up: `cargotype.script.lua:14-49` ships three time-dependent income functions taking `timeInMs` (`logisticDecayFn`, `stoneFn`, `constructionMaterialsFn`), and all 46 cargo files use `constantFn` (passengers use the constant `passengersFn`). `calcPassengerIncomeFn` multiplies by `0.5 + vehiclePriceFactor`, and no shipped `.mdl` authors `priceFactor`. `towns.script.tl:425` reads on-time status per delivery through `api.engine.util.cargo.isGoodQuality(simEntity)` inside `OnCalcTicketPrice`.
 
 ## Open questions -- each needs an in-game probe
 
@@ -236,6 +236,6 @@ PROVEN = a shipped mod or base code does it through the same surface a mod gets.
 | P6 | Mod params are 0-based index plus 1 | ANSWERED 2026-10-20: yes. `delivery.strength` arrived as 3 against a JSON `defaultIndex` of 2 (`payment.md`, "Measured in game") |
 | P7 | Can a replacement income script read the year | `pcall(api.engine.util.getYear)` inside a replacement `calcCargoIncomeFn`, logged |
 | P8 | The condition running-cost penalty curve | Log `getMaintenanceRunningCostPenalty(s)` for s = 0 to 1 in 0.1 steps at each effect level |
-| P9 | How a mod detects fleet-manager | Log the keys of `allModParams` in `preRunFn` with fleet-manager on, params null and then declared |
+| P9 | How a mod detects Fleet Manager | Log the keys of `allModParams` in `preRunFn` with Fleet Manager on, params null and then declared |
 | P10 | Real day and year length | Log `api.util.getDefaultDayDuration()` and `getDefaultYearDuration()` |
 | P11 | Depreciation curve | Log `getDepreciatedValue` at purchase and yearly against `lifespan` |

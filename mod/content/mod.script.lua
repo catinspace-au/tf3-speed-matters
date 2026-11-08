@@ -4,7 +4,7 @@ local function say(line)
 	log.message(TAG .. line)
 end
 
--- Written by tools/stage. Proves which build the game actually loaded, so a
+-- Written by tools/stage. Proves which build the game loaded, so a
 -- change that did not survive a reload shows up as a stale stamp.
 local function buildId()
 	local ok, stamp = pcall(require, "catinspace_speed_matters_1::/speed_matters/build.lua")

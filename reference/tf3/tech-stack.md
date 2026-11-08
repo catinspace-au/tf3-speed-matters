@@ -1,6 +1,6 @@
 # What to bone up on
 
-The technologies TF3 modding actually uses, and how much of each matters here. Ordered by how much it will bite if you skip it.
+The technologies TF3 modding uses, and how much of each matters here. Ordered by how much it will bite if you skip it.
 
 ## The big conceptual one: entity component system
 
@@ -8,7 +8,7 @@ The technologies TF3 modding actually uses, and how much of each matters here. O
 
 There are no vehicle objects with methods. There is an integer entity id, and separate component tables attached to it -- `TransportVehicle`, `MaintenanceCost`, `MovePath`, `CarriageList`. You ask the engine for a component by entity and type. A train is not a thing, it is a set of rows that share an id.
 
-Two consequences that shape everything in this mod:
+Two consequences for this mod:
 
 - **Nothing is where you expect it.** A vehicle's speed is in `MovePath.dyn`, its condition is in a part record, its cost is a separate component. Finding a value means knowing which component owns it.
 - **Entity ids are reused and reassigned.** Replacing a vehicle keeps the id and swaps the consist, which is exactly how per-vehicle state silently attaches to the wrong vehicle.
@@ -19,7 +19,7 @@ Worth an hour of reading if you have not worked in one. The pattern is common in
 
 The scripting language. The version matters more than the language does.
 
-**TF3 runs Lua 5.2.2.** The game binary carries `$LuaVersion: Lua 5.2.2  Copyright (C) 1994-2013` (`strings TransportFever3`), with `bit32`, `rawlen` and `upvaluejoin` present and the 5.3 names `tointeger`, `maxinteger` and `isyieldable` absent. Not 5.1, not 5.4, not 5.5. The embedded Teal compiler targets 5.1 output for it (`base.zip!base/tl.lua:13406`). If you learn from current Lua material you will pick up syntax the game rejects. The differences that actually bite:
+**TF3 runs Lua 5.2.2.** The game binary carries `$LuaVersion: Lua 5.2.2  Copyright (C) 1994-2013` (`strings TransportFever3`), with `bit32`, `rawlen` and `upvaluejoin` present and the 5.3 names `tointeger`, `maxinteger` and `isyieldable` absent. Not 5.1, not 5.4, not 5.5. The embedded Teal compiler targets 5.1 output for it (`base.zip!base/tl.lua:13406`). If you learn from current Lua material you will pick up syntax the game rejects. The differences that bite:
 
 - Integer division and the `//` operator -- 5.3 and later only
 - Bitwise operators `&`, `|`, `~` -- 5.3 and later only. On 5.2 use the `bit32` library
@@ -33,7 +33,7 @@ If you already write Lua, the main adjustment is remembering what you cannot use
 
 If you do not: it is a small language and a day gets you productive. Tables are the only data structure, `nil` is distinct from `false`, arrays are 1-indexed, and there is no class system -- `setmetatable` is how inheritance is faked.
 
-## Teal -- the actual mod language
+## Teal -- the mod language
 
 A statically typed dialect of Lua. This is what TF3 mods are written in, and what the shipped API declarations are written against.
 
@@ -101,10 +101,10 @@ The Python support tools need nothing installed globally. `uv sync` builds a rep
 
 ## Worth skipping
 
-- **TF2 material as an ANSWER.** It is fine as a candidate generator -- TF3 grew out of TF2, so a TF2 mechanism is a good hint that something similar exists and a good guide to the shape of the problem. It is never evidence. This is not a normal version upgrade where v3 supports v2: `mod.lua` became `mod.json`, Lua became Teal, the game-script function names changed, the GUI system is new, and weights moved from tonnes to kilograms. Confirm every TF2-derived claim in `api/tealdef/`, `base/tealdef/` or the base Lua before acting on it
+- **TF2 material as an ANSWER.** It is fine as a candidate generator -- TF3 grew out of TF2, so a TF2 mechanism is a good hint that something similar exists and a good guide to what the problem looks like. It is never evidence. This is not a normal version upgrade where v3 supports v2: `mod.lua` became `mod.json`, Lua became Teal, the game-script function names changed, the GUI system is new, and weights moved from tonnes to kilograms. Confirm every TF2-derived claim in `api/tealdef/`, `base/tealdef/` or the base Lua before acting on it
 - **General Lua performance tuning.** The hot path here is a sweep over a few hundred vehicles a couple of times a second. Clarity wins
 - **OOP patterns in Lua.** The pure layer is plain functions over tables and the API is ECS, so classes have nowhere to go
 
-## The highest-leverage thing
+## The most useful thing
 
 Point an editor at the shipped declarations and let the types work. `api/tealdef/` and `base/tealdef/` describe the entire surface, and the Teal language server will autocomplete component fields and catch a wrong field name before a reload cycle does. That is worth more than any amount of reading about the API.

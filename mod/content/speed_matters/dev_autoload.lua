@@ -3,7 +3,7 @@
 -- Fleet Manager carries the same harness with the same markers, so whichever copy the launch option names serves both.
 -- tools/relaunch drops a marker in the mod_presets userdata folder naming the save, `catinspace_load__<save>`.
 -- At the main menu this loads that save once, starts it, and deletes the marker. No marker, no effect.
--- tools/e2e leaves `catinspace_e2e__<arm>__<years>__<save>` instead, and Speed Matters' dev_e2e.lua takes over the run.
+-- tools/e2e leaves `catinspace_e2e__<arm>__<months>__<save>` instead, and Speed Matters' dev_e2e.lua takes over the run.
 local TAG = "[SpeedMatters]"
 local MARKER = "catinspace_load__"
 local E2E_MARKER = "catinspace_e2e__"

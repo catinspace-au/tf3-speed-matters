@@ -34,7 +34,7 @@ Nothing is a hand-kept list. The expected norm, and what a vehicle should cost, 
 
 Every fare the game pays goes past the mod's handler on `OnCalcTicketPrice` first. The handler works out how long the delivery should have taken, compares it with how long it did take, and hands back a multiplier. The base game does the rest.
 
-"Should have taken" is distance over a reference speed. The reference speed is the expected norm this year for that carrier and cargo, worked out from the vehicles on sale. So the bar rises on its own as new models come out (and as mods add them).
+"Should have taken" is crow-flies distance over a reference speed, plus an allowance for the stops on the way. The reference is the expected top speed this year for that carrier and cargo, worked out from the vehicles on sale. It's turned into an average speed on the base game's own curve, then cut by `realism` because routes run longer than crow-flies. So the bar rises on its own as new models come out (and as mods add them).
 
 Town happiness, inflation and vehicle costs sit beside it, each below.
 
@@ -196,7 +196,7 @@ Lines are the fit, dots the research it's fitted to. Each fit lands within 1.1 y
 | Config | Shipped | What it does |
 |---|---|---|
 | `expectation.rampYears.<carrier>.early` | road 20, tram 20, rail 30, water 40, air 5 | ramp years in the early eras |
-| `expectation.rampYears.<carrier>.late` | road 16, tram 30, rail 28, water 25, air 25 | ramp years in the modern era |
+| `expectation.rampYears.<carrier>.late` | road 16, tram 30, rail 28, water 25, air 25 | ramp years in the late eras |
 | `expectation.rampYears.<carrier>.mid` | road 1930, tram 1930, rail 1915, water 1915, air 1963 | on-sale year half way between |
 | `expectation.rampYears.<carrier>.width` | road 10, tram 10, rail 10, water 20, air 8 | how gradually it moves |
 | `expectation.rampScale` | 1 | multiplies every carrier's ramp |
@@ -224,7 +224,7 @@ Diffusion studies quote the years a takeover takes to go from 10% to 90%. A smoo
 Sources:
 
 - Grubler, A. (1990). The Rise and Fall of Infrastructures. https://pure.iiasa.ac.at/id/eprint/3351/1/XB-90-704.pdf
-- Federal Aviation Agency (1968). Aviation Forecasts, Fiscal Years 1968-1979. https://apps.dtic.mil/sti/pdfs/AD0668835.pdf (down at the time of writing, and no archived copy found)
+- Federal Aviation Agency (1968). Aviation Forecasts, Fiscal Years 1968-1979. https://apps.dtic.mil/sti/pdfs/AD0668835.pdf
 
 ## Reference speed maths
 
@@ -267,7 +267,7 @@ ref     = highest v in any year up to now, looked at every historyStepYears
 
 A vehicle counts for a cargo when its `cargoClassesIncluded` shares a tag with the cargo's `cargoClasses`. Books declare `UNIVERSAL` and `GOODS`. Locomotives declare nothing, so rail works from wagons and multiple units, and locos don't count.
 
-`tests/unit/reference_speed_spec.lua` checks the empty-market ease-in, a fast launch, the slowest model leaving, never falling, and an exotic release. It holds each carrier's ramp to its research points and to moving one way only. Continuity is tested the honest way: a jump stays the same size however finely you sample, a steep slope shrinks with the step.
+`tests/unit/reference_speed_spec.lua` checks the empty-market ease-in, a fast launch, the slowest model leaving, never falling, and an exotic release. It holds each carrier's ramp to its research points and to moving one way only. Continuity is tested by sampling: a jump stays the same size however finely you sample, a steep slope shrinks with the step.
 
 ## Town happiness
 
@@ -281,7 +281,7 @@ Left is one delivery. The base game counts it 1 or 0 at $r = 1$. The mod's town 
 
 Right is what a town makes of it at Medium difficulty and the shipped defaults, for deliveries spread around a median $r$. In the base game a perfectly steady line goes Excellent to VeryPoor at 1.01. A realistic one (spread 0.25) is VeryPoor by 1.06 and loses Excellent while still 26% early, because its late tail counts in full. Mod controlled, it steps down a level every 16-22% of extra lateness, Excellent to 1.16 and VeryPoor from 2.3, and barely moves with spread.
 
-Hence shallower than the fare curve. The town already averages and bins, so a fare-steep score drops a meat town a level every 6-7% late. The town shape makes that 11-15%.
+Hence shallower than the fare curve. The town already averages and bins, so a fare-steep score drops a meat town a level every 6-7% late. The town curve makes that 11-15%.
 
 ## Town maths
 
@@ -321,27 +321,40 @@ Real terms. Vehicles and fares are already constant-price in TF3, so the mod tak
 | Infrastructure year index | `preRunFn` multiplies each year of `baseConfig.treeCostYearMultipliers` by (first year / that year) to the power `flattenInfrastructureIndex`. Base runs it from 1.0 in 1900 to 6.0 in 2020 | 2 |
 | Company-rank income cut | `postRunFn` multiplies the cut at the top rank, `ticketPriceMultiplierAtMaxLevel`, toward 1 to the power `removeRankCut`. Every rank between scales with it | 2 |
 | Idle cash | a monthly `OTHER` journal charge | 1 |
+| Loan offers | wrap the base loan offer functions to set each offer's rate | 8 |
+| Loan interest | a monthly `INTEREST` journal line, so loans pay their rate a year on the balance owed | 1 |
 
-Cash sitting in the bank loses value at the inflation rate, booked once a month. Debt is never charged. The rate comes in three flavours, picked in config.
+Cash sitting in the bank loses value at the inflation rate, booked once a month. The rate comes in three flavours, picked in config.
+
+Loans follow inflation the way they do in life. Each new offer charges inflation at the time of the offer plus a real rate, fixed for the loan's life, and bigger loans pay a higher real rate. Debt then erodes with inflation like cash, so a player in net debt sees a small monthly credit. A loan taken before inflation rises gets cheaper as it does.
+
+The loan window's "Annual Interest Rate" is now what the loan charges, a year on the balance owed. Base loans label 3-12% but charge it once over the whole loan, about 1.3-2.7% a year, with no link to the year and bigger loans cheapest. The mod's real-rate bands are half those labels. A loan the base game priced, in whole percents, keeps the base game's terms until repaid: no yearly interest and no debt erosion.
 
 ![Cash erosion rate a year from 1850 to 2050, flat, historic and random](img/inflation-rate.svg)
 
-Flat is 2% a year as shipped, every year. Historic follows real US prices: nothing to 1900, a 1970s peak around 4.3%, settling near 2.5%. Random wanders around the flat rate, the same way every time for the same seed, so a reload gives the same history.
+Historic is the default. It follows real US prices: nothing to 1900, a 1970s peak around 4.3%, settling near 2.5%. Flat is 2% every year. Random wanders around the flat rate, the same way every time for the same seed, so a reload gives the same history.
 
 ## Inflation maths
 
-The charge for a month, on balance $B$, at rate $i(y)$ a year:
+The charge for a month, on position $P$, at rate $i(y)$ a year:
 
 $$
-E = \max(0, B) \left( 1 - e^{-i(y) \, \Delta t} \right)
+E = P \left( 1 - e^{-i(y) \, \Delta t} \right)
 $$
+
+$P = \max(0, B)$ for balance $B$ while loans keep base game rates, and $P = B - D$ with $D$ the principal still owed while loans follow inflation. A negative $E$ is a credit.
+
+A new loan's rate a year is $r = \max(0, i(y)) + s \, (\ell + u (h - \ell))$, for its size's real-rate band $[\ell, h]$, scale $s$ and a random $u \in [0, 1]$. The offer's percentage is set to $r$. The base game charges $r$ of each of $N$ monthly repayments $m$, which is $12 r m$ a year. A loan should pay $r O$ a year on the $O$ still owed, so each interval $\Delta t$ the mod books the difference, $r \, \Delta t \, (O - 12 m)$. It's negative near the end of a short loan, a refund.
 
 Historic: fit a monotone cubic $S(y)$ through $\ln \text{CPI}$ at the sourced years, and $i(y) = S'(y)$. Monotone means no overshoot, so a flat stretch stays flat instead of dipping into fake deflation. And because $S$ passes through every point, $\int_{y_1}^{y_2} i \, dy = \ln(\text{CPI}_2 / \text{CPI}_1)$ exactly, so cash erodes by the real change in prices.
 
 Random: seeded values $h_k \in [-1, 1]$ every $\lambda$ years, eased between with a cosine, so $i(y) = \bar{\imath} + a \, \big( h_k (1 - t) + h_{k+1} t \big)$ with $t = (1 - \cos \pi u)/2$ and $u$ how far into the step.
 
 ```
-charge = max(0, balance) * (1 - exp(-rate(midInterval) * intervalYears))
+charge = position * (1 - exp(-rate(midInterval) * intervalYears))
+position = max(0, balance) | balance - loanPrincipalOwed     -- base loans | loans follow inflation
+loanRate = max(0, rate(offerYear)) + scale * band(size, random)       -- fixed at the offer
+interestTopUp = loanRate * intervalYears * (owed - 12 * monthlyRepayment)
 rate   = ratePerYear                                         -- flat
        | d/dy of a monotone cubic through ln(cpi)            -- historic
        | ratePerYear + amplitude * wander(year, seed)        -- random
@@ -349,19 +362,22 @@ rate   = ratePerYear                                         -- flat
 
 | Config | Shipped | What it does |
 |---|---|---|
-| `inflation.erosion.mode` | flat | flat, historic or random |
+| `inflation.erosion.mode` | historic | flat, historic or random |
 | `inflation.erosion.ratePerYear` | 0.02 | the flat rate, and random's mean |
 | `inflation.erosion.intervalDays` | 30 | how often the charge is booked |
 | `inflation.erosion.random.amplitude` | 0.015 | how far random strays |
 | `inflation.erosion.random.wavelengthYears` | 8 | how quickly it changes its mind |
 | `inflation.erosion.random.seed` | 1 | which history you get |
 | `inflation.erosion.historic.cpi` | 5 points, 1850-2025 | Minneapolis Fed US CPI |
+| `inflation.loans.enabled` | true | loan rates follow inflation, and debt erodes. Needs erosion on |
+| `inflation.loans.scale` | 1 | multiplies every real-rate band |
+| `inflation.loans.realRate` | Small 1.5-2.5%, Medium 2.5-4%, Large 4-5%, ExtraLarge 5-6% | real rate a year by loan size |
 
-`tests/unit/erosion_spec.lua` checks the flat charge, no charge on debt, the historic integral against the real 1950-2000 change, and no jumps in either curve.
+`tests/unit/erosion_spec.lua` checks the flat charge, debt left alone or eroded as a credit, the historic integral against the real 1950-2000 change, and no jumps in either curve.
 
 ## Vehicle costs
 
-One formula sets what every vehicle costs to buy and run, from what it can do, base and modded alike. Fleet Manager wants balanced base costs too, so `cost_formula.lua` is meant to be one module both mods carry, applied once whichever are loaded. Only Speed Matters carries it so far.
+One formula sets what every vehicle costs to buy and run, from what it can do, base and modded alike. `cost_formula.lua` is meant to be one module that both Speed Matters and Fleet Manager carry, applied once whichever are loaded, so both balance base costs the same way. Only Speed Matters carries it so far.
 
 The base game already prices on capability. Running cost $R$ is average speed $v$ times capacity times a constant, and price $P$ is six years of it. So speed and capacity cancel, and the yearly cost per unit carried comes down to
 
@@ -454,7 +470,7 @@ Cargo goes to the vehicle its last leg rode, since the game can hand the event a
 
 ## Mod options
 
-31 options in 8 blocks, so a tester can try any of it from the mod settings with no file edits. Each option picks a value for one or more config paths, and opens on whatever `config.lua` says.
+32 options in 8 blocks, so a tester can try any of it from the mod settings with no file edits. Each option picks a value for one or more config paths, and opens on whatever `config.lua` says.
 
 The settings screen is one flat list with no headers or tooltips. So a block is a shared name prefix in a fixed order, and each block opens on its main dial:
 
@@ -466,7 +482,7 @@ The settings screen is one flat list with no headers or tooltips. So a block is 
 | Stops | time allowed at each stop | 0x to 2x, **1x** | normal stop count per carrier |
 | Expected norm | how long a new, faster vehicle earns a speed bonus | Short 0.5x, **Normal 1x**, Long 1.5x, Very long 2x the ramp | where in the market, band width |
 | Towns | rate deliveries on how late they are | Off, **On** | cap, curve width, memory |
-| Inflation | idle cash erosion | Off, **Flat**, Historic, Random | rates, construction cost rise, rank cut |
+| Inflation | idle cash erosion | Off, Flat, **Historic**, Random | rates, loan interest (Base game, Low, **Normal**, High), construction cost rise, rank cut |
 | Vehicle costs | balance every vehicle from what it can do | Off, Light, **Normal**, Full | carry-anything premium, era rate |
 
 Strength is applied as a power, $m^s$, so Strong sharpens the curve and nothing goes negative.
@@ -493,9 +509,10 @@ And the mod touches the base game as little as it can. Highest rung on Fleet Man
 | `options.lua`, `settings.lua` | data, pure | the player's choices, config | the config the mod runs on | unit |
 | `reference_speed.lua` | pure | models, year, config | reference speed | unit |
 | `town_rating.lua` | pure | town scores over time, config | the share the Delivery rating reads | unit |
-| `erosion.lua` | pure | balance, year, config | cash charge | unit |
+| `erosion.lua` | pure | balance, debt, year, config | cash charge or credit | unit |
+| `loans.lua` | pure | year, loan size, months, config | loan rate, principal owed, interest top-up | unit |
 | `year_index.lua` | pure | construction cost year index, config | the flattened index | unit |
-| `cost_formula.lua` (shared with Fleet Manager), `model_costs.lua` | pure | model metadata, config | price and running cost | unit |
+| `cost_formula.lua` (meant to be shared with Fleet Manager), `model_costs.lua` | pure | model metadata, config | price and running cost | unit |
 | `mod.script.lua` `preRunFn` | adapter | config | construction cost year index | in game |
 | `mod_post.script.lua` `postRunFn` | adapter | `api.res.modelRep`, mod options | vehicle costs, rank cut, `settings.res` | in game |
 | `fare.script.lua` | adapter | `OnCalcTicketPrice`, `SimCargo`, line stop departures, game time | per-item multipliers, per-town records | in game |
@@ -516,6 +533,7 @@ The pure modules make no `api.` calls and test under `luajit` with `busted`. The
 | Year index | `preRunFn`, multiplied | 2 |
 | Vehicle costs | `postRunFn` on `modelRep`, multiplied, as the base game applies its difficulty scales | 2 |
 | Cash erosion | `makeJournalBookAssetCmd`, `OTHER` | 1 |
+| Loan offer rates | wrap `loan_util` offer functions | 8 |
 | Model metadata | read only | 1 |
 | Town rating | wraps `town_util.getRatingCargoDelivery`, self-checked | 8 |
 

@@ -369,6 +369,32 @@ local function flushLedger(state, c)
 	end
 end
 
+-- Each leg's pickup position and the last leg's vehicle position at the drop, in metres, with the straight-line
+-- distance of each leg, to settle what distance a multi-leg delivery is paid on. Logged lines only.
+local function legPositions(cargo)
+	local ok, text = pcall(function()
+		local points, parts = {}, {}
+		for k, leg in ipairs(cargo.pickupPoints or {}) do
+			points[k] = { leg.position.x, leg.position.y }
+		end
+		local last = cargo.pickupPoints[#cargo.pickupPoints]
+		local drop = last and api.engine.util.vehicle.getPosition(last.vehicle)
+		if drop then
+			points[#points + 1] = { drop.x, drop.y }
+		end
+		for k, pt in ipairs(points) do
+			parts[k] = ("%.0f,%.0f"):format(pt[1], pt[2])
+		end
+		local legs = {}
+		for k = 2, #points do
+			legs[k - 1] = ("%.0f"):format(math.sqrt((points[k][1] - points[k - 1][1]) ^ 2 + (points[k][2] - points[k - 1][2]) ^ 2))
+		end
+		local whole = #points > 1 and math.sqrt((points[#points][1] - points[1][1]) ^ 2 + (points[#points][2] - points[1][2]) ^ 2) or 0
+		return (" pts=%s leg_m=%s crow_m=%.0f"):format(table.concat(parts, ";"), table.concat(legs, ","), whole)
+	end)
+	return ok and text or (" pts=? " .. tostring(text))
+end
+
 -- Timing fields for a logged cargo line, to settle how a delivery through a warehouse is clocked. Logged lines only.
 local function cargoProbe(p)
 	local ct = api.type.ComponentType
@@ -391,11 +417,11 @@ local function cargoProbe(p)
 			departed and departed > 0 and ("%.0fs"):format((gameTimeNow() - departed) / 1000) or "nodep")
 	end
 	local okGood, good = pcall(api.engine.util.cargo.isGoodQuality, p.simEntity)
-	return (" sim=%s pickup=%s now=%s ext=%s good=%s adj=%s base=%.0f stock=%s:%s ride=%s"):format(
+	return (" sim=%s pickup=%s now=%s ext=%s good=%s adj=%s base=%.0f stock=%s:%s ride=%s%s"):format(
 		tostring(p.simEntity), tostring(cargo.pickupTime), tostring(gameTimeNow()),
 		tostring(cargo.deliveryExtensionDuration), okGood and tostring(good) or "?",
 		tostring(api.engine.util.stock.getAdjustedDeliveryTime(cargo.cargoType)), p.basePrice or 0,
-		tostring(p.stockListEntity), table.concat(kinds, "+"), ride)
+		tostring(p.stockListEntity), table.concat(kinds, "+"), ride, legPositions(cargo))
 end
 
 local function priceItem(id, p, c)
@@ -557,12 +583,14 @@ local function handleEvent(_userParams, state, _src, id, name, param)
 				credits[#credits + 1] = { keys = keys, extra = param[i].basePrice * (m - 1) }
 			end
 			priced = priced + 1
-			-- Transfer legs, into a warehouse or with no stock list, get their own count so they still show once the
-			-- first fares have used up logFirst.
+			-- Transfer legs, into a warehouse or with no stock list, and cargo that rode more than one vehicle, get their own
+			-- count so they still show once the first fares have used up logFirst.
 			local cargoItem = id == "TransportVehicleSystem"
 			local stock = param[i].stockListEntity or -1
+			local simCargo = cargoItem and api.engine.getComponent(param[i].simEntity, api.type.ComponentType.SIM_CARGO)
 			local transfer = cargoItem and (stock < 0
-				or api.engine.getComponent(stock, api.type.ComponentType.WAREHOUSE) ~= nil)
+				or api.engine.getComponent(stock, api.type.ComponentType.WAREHOUSE) ~= nil
+				or (simCargo ~= nil and simCargo.pickupPoints ~= nil and #simCargo.pickupPoints > 1))
 			transfers = transfers + (transfer and 1 or 0)
 			if priced <= log.logFirst or priced % log.logEvery == 0 or (transfer and transfers <= log.logFirst) then
 				local okProbe, probe = true, ""

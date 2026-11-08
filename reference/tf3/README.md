@@ -1,8 +1,8 @@
 # Transport Fever 3 modding knowledge
 
-Everything learned about how TF3 modding actually works. This is the accumulating body of knowledge about the GAME, kept separate from the mod's own design and from real-world research.
+Everything learned about how TF3 modding works. This is the accumulating body of knowledge about the GAME, kept separate from the mod's own design and from real-world research.
 
-Add to it whenever something is discovered about TF3 that a future session would otherwise have to rediscover.
+Add to it whenever something is discovered about TF3 that the next reader would otherwise have to rediscover.
 
 | File | Holds |
 |---|---|
@@ -27,7 +27,7 @@ Add to it whenever something is discovered about TF3 that a future session would
 
 ## What does NOT belong here
 
-- The mod's own design decisions -- those are the plan
+- The mod's own design decisions -- those are in `docs/architecture.md`
 - Real-world economics research -- `reference/docs/`
 - Curve tables and numbers -- `reference/data/`
 
