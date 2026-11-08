@@ -81,7 +81,8 @@ end
 -- What inflation acts on. Debt only erodes while loans pay an inflation-linked rate, or borrowing would pay.
 function erosion.position(balance, debt, loansFollowInflation)
 	if loansFollowInflation then
-		return balance - (debt or 0)
+		-- An overdraft carries no interest in the base game, so only loan debt earns the credit.
+		return math.max(0, balance) - (debt or 0)
 	end
 	return math.max(0, balance)
 end

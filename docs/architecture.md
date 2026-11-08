@@ -357,7 +357,7 @@ $$
 E = P \left( 1 - e^{-i(y) \, \Delta t} \right)
 $$
 
-$P = \max(0, B)$ for balance $B$ while loans keep base game rates, and $P = B - D$ with $D$ the principal still owed while loans follow inflation. A negative $E$ is a credit.
+$P = \max(0, B)$ for balance $B$ while loans keep base game rates, and $P = \max(0, B) - D$ with $D$ the principal still owed on mod-priced loans while loans follow inflation. A negative $E$ is a credit, and an overdraft alone earns none.
 
 A new loan's rate a year is $r = \max(0, i(y)) + s \, (\ell + u (h - \ell))$, for its size's real-rate band $[\ell, h]$, scale $s$ and a random $u \in [0, 1]$. The offer's percentage is set to $r$. The base game charges $r$ of each of $N$ monthly repayments $m$, which is $12 r m$ a year. A loan should pay $r O$ a year on the $O$ still owed, so each interval $\Delta t$ the mod books the difference, $r \, \Delta t \, (O - 12 m)$. It's negative near the end of a short loan, a refund.
 
@@ -367,7 +367,7 @@ Random: seeded values $h_k \in [-1, 1]$ every $\lambda$ years, eased between wit
 
 ```
 charge = position * (1 - exp(-rate(midInterval) * intervalYears))
-position = max(0, balance) | balance - loanPrincipalOwed     -- base loans | loans follow inflation
+position = max(0, balance) | max(0, balance) - modLoanPrincipalOwed     -- base loans | loans follow inflation
 loanRate = max(0, rate(offerYear)) + scale * band(size, random)       -- fixed at the offer
 interestTopUp = loanRate * intervalYears * (owed - 12 * monthlyRepayment)
 rate   = ratePerYear                                         -- flat

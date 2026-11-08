@@ -19,14 +19,21 @@ describe("loan annual rate", function()
 		{ "adds flat inflation", "flat", 1950, 0.03 },
 	}) do
 		it(case[1], function()
-			assert.are.near(case[4], loans.annualRate(case[3], erosionWith(case[2]), small, 1, 0.5), 1e-9)
+			assert.are.near(case[4], loans.annualRate(case[3], erosionWith(case[2]), small, 1, 0.5), 1e-4)
 		end)
 	end
+
+	it("never lands on a whole percent, the mark of a base-priced loan", function()
+		local cfg = erosionWith("flat")
+		local rate = loans.annualRate(1950, cfg, { 0.02, 0.02 }, 1, 0)
+		assert.is_true(loans.modPriced(rate))
+		assert.are.near(0.04, rate, 1e-4)
+	end)
 
 	it("never drops below the real rate on deflation", function()
 		local cfg = erosionWith("flat")
 		cfg.ratePerYear = -0.03
-		assert.are.equal(0.01, loans.annualRate(1950, cfg, small, 1, 0))
+		assert.are.near(0.01, loans.annualRate(1950, cfg, small, 1, 0), 1e-4)
 	end)
 
 	it("rises with historic inflation after 1900", function()
@@ -36,9 +43,9 @@ describe("loan annual rate", function()
 
 	it("draws across the size band and scales it", function()
 		local cfg, band = erosionWith("flat"), { 0.01, 0.03 }
-		assert.are.near(0.02 + 0.01, loans.annualRate(1950, cfg, band, 1, 0), 1e-12)
-		assert.are.near(0.02 + 0.03, loans.annualRate(1950, cfg, band, 1, 1), 1e-12)
-		assert.are.near(0.02 + 0.04, loans.annualRate(1950, cfg, band, 2, 0.5), 1e-12)
+		assert.are.near(0.02 + 0.01, loans.annualRate(1950, cfg, band, 1, 0), 1e-4)
+		assert.are.near(0.02 + 0.03, loans.annualRate(1950, cfg, band, 1, 1), 1e-4)
+		assert.are.near(0.02 + 0.04, loans.annualRate(1950, cfg, band, 2, 0.5), 1e-4)
 	end)
 
 	it("charges bigger loans more, as configured", function()
@@ -89,6 +96,19 @@ describe("loan pricing", function()
 	}) do
 		it(("reads %s as %s"):format(case[1], case[3] and "mod priced" or "base priced"), function()
 			assert.are.equal(case[3], loans.modPriced(case[2]))
+		end)
+	end
+end)
+
+describe("loan owed years", function()
+	local year = 1000
+	for _, case in ipairs({
+		{ "is the whole interval for a loan older than it", 0.1, 5000, 1000, 0.1 },
+		{ "starts at a loan taken mid-interval", 0.1, 5000, 4950, 0.05 },
+		{ "is nothing for a loan that starts now or later", 0.1, 5000, 5000, 0 },
+	}) do
+		it(case[1], function()
+			assert.are.near(case[5], loans.owedYears(case[2], case[3], case[4], year), 1e-12)
 		end)
 	end
 end)

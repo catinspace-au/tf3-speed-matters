@@ -52,12 +52,17 @@ loanBook = function(intervalYears)
 		local entity = api.engine.system.gameScriptSystem.getEntityForGameScript(LOAN_SCRIPT)
 		local s = api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT).state
 		local monthMs, owed, extra = api.util.getDefaultMonthDuration(), 0, 0
+		local now = api.engine.getComponent(api.engine.util.getWorld(), api.type.ComponentType.GAME_TIME).gameTime
+		local yearMs = api.util.getDefaultYearDuration()
 		for _, loan in ipairs(s and s.obtainedLoans or {}) do
 			if loans.modPriced(loan.percentage) then
 				local months = math.floor(loan.duration / monthMs + 0.5)
 				local paid = loan.timesPaid or 0
+				-- The base loan script moves lastPayDay on at each repayment, one month step apart.
+				local start = (loan.lastPayDay or now) - paid * (loan.duration / math.max(1, months))
 				owed = owed + loans.outstanding(loan.amount, months, paid)
-				extra = extra + loans.interestTopUp(loan.amount, months, paid, loan.percentage, intervalYears)
+				extra = extra + loans.interestTopUp(loan.amount, months, paid, loan.percentage,
+					loans.owedYears(intervalYears, now, start, yearMs))
 			end
 		end
 		return owed, extra

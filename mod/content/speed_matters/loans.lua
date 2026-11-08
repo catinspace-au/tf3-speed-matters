@@ -17,7 +17,12 @@ local loans = {}
 -- Deflation never takes the rate below the real rate.
 function loans.annualRate(year, erosionCfg, band, scale, u)
 	local real = (band[1] + u * (band[2] - band[1])) * scale
-	return math.max(0, erosion.rate(year, erosionCfg)) + real
+	local rate = math.max(0, erosion.rate(year, erosionCfg)) + real
+	-- A whole percent marks a base-priced loan, so a mod rate never lands on one.
+	if not loans.modPriced(rate) then
+		rate = rate + 2e-5
+	end
+	return rate
 end
 
 
@@ -28,6 +33,13 @@ function loans.modPriced(percentage)
 		return false
 	end
 	return math.abs(percentage * 100 - math.floor(percentage * 100 + 0.5)) > 1e-6
+end
+
+-- Years of `intervalYears`, ending now, that a loan started at `startMs` was owed for. A loan taken mid-interval
+-- pays from its start. One repaid between bookings pays nothing for its last part-interval, as the base game waives
+-- interest on early repayment.
+function loans.owedYears(intervalYears, nowMs, startMs, yearMs)
+	return math.min(intervalYears, math.max(0, (nowMs - startMs) / yearMs))
 end
 
 -- Principal still owed, the way the base game's repayments run it down. The last payment carries the rounding.

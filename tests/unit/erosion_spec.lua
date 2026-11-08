@@ -22,6 +22,11 @@ describe("erosion charge", function()
 		assert.are.equal(1000000, erosion.position(1000000, 4000000, false))
 	end)
 
+	it("gives an overdraft no credit, only loan debt", function()
+		assert.are.equal(0, erosion.position(-500000, 0, true))
+		assert.are.equal(-2000000, erosion.position(-500000, 2000000, true))
+	end)
+
 	it("erodes net debt as a credit while loans follow inflation", function()
 		local position = erosion.position(1000000, 4000000, true)
 		assert.are.equal(-3000000, position)
