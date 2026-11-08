@@ -7,6 +7,9 @@ return {
 		-- Crow-flies distance over route length, on top of the base game's average-speed curve.
 		-- Starting guess, to be tuned in play.
 		realism = 0.75,
+		-- Each carrier's realism over the road and rail figure: planes fly near straight, ships go round coasts.
+		-- Starting guesses, to be tuned in play.
+		carrierRealism = { AIR = 1.25, WATER = 0.8 },
 		-- Accepted time for intermediate stops, in game seconds: about perStopSeconds each, topping out at
 		-- perStopSeconds * saturationStops. Road and tram sit near the measured median bus dwell, 14.4 s.
 		-- Rail, water and air are starting guesses. Air allows for a hub on the way.
@@ -19,6 +22,12 @@ return {
 			defaultToleranceSeconds = 1800,
 			-- Cargo elapsed already counts from loading, so no extra stops.
 			endStops = 0,
+			-- Accepted time for each change of carrier on the way, such as train to truck: unloading, and the wait for
+			-- the next vehicle. A change between vehicles of one carrier gets none. Starting guess, game seconds.
+			handlingSeconds = 120,
+			-- Expected time never runs past the cargo's shelf life (timeToDeliverInSeconds) times this, so a slow carrier
+			-- loses perishables over a long haul. 0 turns the cap off.
+			shelfLifeCap = 1,
 			-- Income per metre, to back the paid distance out of the fare. The base game's constantFn gives
 			-- 4 + (3.2 - 4) * 0.25 for every base cargo (economy/cargotype.script.lua).
 			incomePerMetre = 3.8,

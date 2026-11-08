@@ -38,7 +38,7 @@ local function startE2e()
 		if arm ~= nil then
 			app.removeUserdata(FOLDER, entry)
 			save = save:gsub("%.lua$", ""):gsub("%.preset$", "")
-			say(("e2e %s for %s game years on %s"):format(arm, years, save))
+			say(("e2e %s for %s game months on %s"):format(arm, years, save))
 			return require(E2E_MODULE).start(arm, tonumber(years), save)
 		end
 	end

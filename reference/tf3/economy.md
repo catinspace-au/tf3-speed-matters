@@ -89,6 +89,8 @@ No shipped `.con.lua` sets `costsYearProgression`, so which constructions carry 
 
 - Subsidy rewards: `game_mechanics.zip:game_mechanics/finance/finances_util.tl:87-90`, linear 1.0 at 1900 to 4.0 at 2000, clamped, rounded up to 10k. Used by all four subsidy scripts (`deliver_cargo.script.tl:120,127` and siblings).
 - Loan offer sizes: `finance/loan_util.tl:7-10`, geometric 0.4 at 1900 to 2.4 at 2020 (6x), clamped.
+- Loan rates: Small 3-5%, Medium 5-8%, Large 8-10%, ExtraLarge 10-12%, a random whole percent per offer, no year term (`loan_util.tl` create functions). The loan window labels it "Annual Interest Rate" (`finances_loan_gui.tl:347`), but each month charges `percentage` of that month's principal repayment, so the whole loan pays `percentage` once, about 0.5-5% a year. Repaying early waives the interest still to come (the interest line is commented out in `loan.script.tl` Repay). Offers refresh half a year after they appear. `createAvailableLoans` fills each slot from a random create function, then renames it to the slot's type.
+- `ug_require "/game_mechanics/finance/loan_util.tl"` from a mod game script returns the module the base loan script calls, so wrapping its create functions sets the offers (measured 2026-11-08). `api.engine.system.gameScriptSystem.getEntityForGameScript("::/game_mechanics/finance/loan.gs")` reads the loan state from a game script.
 
 Neither reads `treeCostYearMultipliers`. Changing either means wrapping a cached module table (rung 8).
 

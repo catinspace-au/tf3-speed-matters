@@ -63,7 +63,6 @@ What this mod needs, against what the API provides. **Proven** means a shipped m
 
 | Question | Blocks |
 |---|---|
-| Is `api.cmd.debug.*` callable outside a debug build? | A fallback route for maintenance cost, and `makeGamePerformSimulationStepsCmd` for deterministic tests |
 | Can a model be registered at RUNTIME and survive save and load? | Every developed vehicle variant. `ModelRep` inherits `add` and `addAsTable`, but the interface warns resources are "generally static", and `modelRep` is the one repository whose doc line omits "and from dynamically generated" |
 | Can the vehicle store window be opened with a prepared cart? | Reaching a rebuild in one click rather than several |
 | Does a persistent on-vehicle overlay hold up over a large fleet? | The age badge. `spawnEphemeralHudImage` is ephemeral, so a persistent one needs re-spawning or the `world2Screen` route, and no shipped mod does either |
@@ -332,7 +331,7 @@ api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Notifications", "add"
 
 The type needs two mod files side by side. `my_notice.res.lua` returns `{ type = "notification", data = { guiType = "Caution", label = "...", initiallyIgnoredType = false } }`, and the game finds it by swapping `.script` for `.res` (`notification_util.tl:12-27`). `guiType` is one of `Info`, `Caution`, `Problem`, `Opportunity`, `Achievement`. `my_notice.script.lua` gives the GUI `useDataState(params)`, returning `{ title, description, icon }` plus optional `onClick` and `soundOnMount`. The GUI calls it as `type .. "@useDataState"` (`notification_popups.tl:62`). The `Notifications` script drops every `add` while notifications are paused. UNTESTED in game: the plain `.lua` type script's `function data()` form, which follows the game scripts.
 
-**`api.cmd.debug.makeMaintenanceCostUpdateCmd(maintenanceCostEntity, amount, resetAccumulatedCost)` exists but sits inside a `Debug` record**, alongside `makeSimPersonSetStateCmd`, `makeSimPersonSetHappiness`, `makeComponentExchangeCmd`, `makeStockSetCargoAmountCmd`, `makeGamePerformSimulationStepsCmd` and `makeClearLogbooksCmd`. Whether the debug record is callable in a normal game is UNTESTED. Booking a journal entry is the production route and needs no such gamble.
+**`api.cmd.debug.makeMaintenanceCostUpdateCmd(maintenanceCostEntity, amount, resetAccumulatedCost)` exists but sits inside a `Debug` record**, alongside `makeSimPersonSetStateCmd`, `makeSimPersonSetHappiness`, `makeComponentExchangeCmd`, `makeStockSetCargoAmountCmd`, `makeGamePerformSimulationStepsCmd` and `makeClearLogbooksCmd`. `makeGamePerformSimulationStepsCmd` from the debug record works in a normal game (measured 2026-11-08), so the record is callable, though each command needs its own check. Booking a journal entry is the production route and needs no such gamble.
 
 ## Mod configuration UI
 

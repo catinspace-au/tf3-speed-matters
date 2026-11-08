@@ -34,7 +34,7 @@ Nothing is a hand-kept list. The expected norm, and what a vehicle should cost, 
 
 Every fare the game pays goes past the mod's handler on `OnCalcTicketPrice` first. The handler works out how long the delivery should have taken, compares it with how long it did take, and hands back a multiplier. The base game does the rest.
 
-"Should have taken" is crow-flies distance over a reference speed, plus an allowance for the stops on the way. The reference is the expected top speed this year for that carrier and cargo, worked out from the vehicles on sale. It's turned into an average speed on the base game's own curve, then cut by `realism` because routes run longer than crow-flies. So the bar rises on its own as new models come out (and as mods add them).
+"Should have taken" is crow-flies distance over a reference speed, plus an allowance for the stops on the way and for each change of carrier. The reference is the expected top speed this year for that carrier and cargo, worked out from the vehicles on sale. It's turned into an average speed on the base game's own curve, then cut by `realism` because routes run longer than crow-flies. So the bar rises on its own as new models come out (and as mods add them).
 
 Town happiness, inflation and vehicle costs sit beside it, each below.
 
@@ -126,15 +126,27 @@ $$
 t_{\text{expected}} = \frac{d}{\rho \, a(v_{\text{ref}})}
 $$
 
-$d$ is the crow-flies distance the game already pays on. $v_{\text{ref}}$ is the reference top speed, next. $a(v)$ is the base game's own average speed for a top speed $v$, the one its cost formula uses (`model_metadata_util.lua:449-470`). Nobody averages top speed, and the faster the vehicle the bigger the gap: a road vehicle averages 72% of its top speed at 20 km/h and 38% at 120 km/h. A constant would make early eras easy and modern ones impossible. On the curve, a vehicle at exactly the reference speed is on time in every era.
+$d$ is the crow-flies distance the game already pays on. $v_{\text{ref}}$ is the reference top speed, next. $a(v)$ is the base game's own average speed for a top speed $v$ (`model_metadata_util.lua:449-470`): a road vehicle averages 72% of its top speed at 20 km/h and 38% at 120 km/h. On that curve a vehicle at exactly the reference speed is on time in every era.
 
-$\rho$ is realism, crow-flies distance over route length, 0.75 as shipped, a starting guess to tune in play.
-
-```
-expected = distance / (realism * averageSpeed(carrier, referenceTopSpeed))    -- delivery.lua
-```
+$\rho$ is realism, crow-flies distance over route length, 0.75 as shipped, a starting guess to tune in play. Planes fly straighter and ships sail further round, so each carrier scales it: air 1.25 and water 0.8 as shipped.
 
 The game's ticket event leaves `distance` empty, so $d$ comes back out of the fare: `basePrice / (income per metre * difficulty)`, the distance the game pays on. Elapsed counts from when the cargo was loaded (`SimCargo.pickupTime`), so a train that sits waiting to fill is slower service and earns less.
+
+Cargo that changes vehicle on the way, say train to ship to truck, is paid once at the final drop on the start-to-end crow-flies distance, timed from the first pickup. So the trip is judged as one, each leg at its own carrier's speed:
+
+$$
+t_{\text{expected}} = \min\left( d \sum_k \frac{s_k}{\rho_k \, a_k(v_{\text{ref},k})} + h \, c, \;\; \lambda \, T \right)
+$$
+
+$s_k$ is leg $k$'s share of the trip from the pickup and drop positions, adding to 1. The legs set the mix of carriers, never the distance, so a roundabout route buys no time. $h$ is the allowance for each of the $c$ changes of carrier (120 game seconds). Truck to truck counts nothing. $T$ is the cargo's shelf life (`timeToDeliverInSeconds`) and $\lambda$ its cap (1), so a slow carrier loses perishables on a long haul and bricks rarely notice.
+
+```
+expected = sum over legs: distance * share / (realism * carrierRealism * averageSpeed(carrier, referenceTopSpeed))
+         + handlingSeconds * changesOfCarrier + stopAllowance(stops, last carrier)       -- delivery.expectedTrip
+expected = min(expected, shelfLife * shelfLifeCap)                                       -- delivery.tripMultiplier
+```
+
+A single-leg delivery is the one-leg case, $s_1 = 1$ and $c = 0$.
 
 Passengers carry no trip start, but the vehicle records when it last left each stop. So a ride runs from leaving the boarding stop to getting off, dwell on the way included. Distance comes out of the fare the same way, through the game's own passenger formula. A vehicle that hasn't left the boarding stop since the game loaded falls back to a speed ratio, $r = a(v_{\text{ref}}) / a(v_{\text{vehicle}})$.
 
@@ -156,6 +168,9 @@ allowance = perStopSeconds * saturationStops * (1 - exp(-stops / saturationStops
 |---|---|---|
 | `delivery.stops.perStopSeconds.<carrier>` | road 15, tram 15, rail 45, water 90, air 600 | the allowance per stop |
 | `delivery.stops.saturationStops.<carrier>` | road 6, tram 8, rail 5, water 2, air 2 | stops a normal service makes, before the allowance flattens out |
+| `delivery.carrierRealism.<carrier>` | air 1.25, water 0.8, others 1 | each carrier's realism over the road and rail figure |
+| `delivery.cargo.handlingSeconds` | 120 | accepted time for each change of carrier on a cargo trip |
+| `delivery.cargo.shelfLifeCap` | 1 | expected time never runs past shelf life times this, 0 off |
 
 The stop counts as shipped are what a normal line makes: about 6 for a bus, 8 or more for a tram, 4-6 for a train. Planes mostly fly point to point, and 2 leaves room for a hub on the way.
 

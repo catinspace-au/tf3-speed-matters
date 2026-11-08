@@ -165,7 +165,6 @@ It is an `OnCalcTicketPrice` multiplier: `1 + (level - 1) * (m - 1) / 14` (`game
 |---|---|---|
 | P1 | How returns from several scripts combine | Return `{[0] = 2}` with a high-level company. Compare one delivery's income with and without the mod's script. A product means multiplicative |
 | P2 | Whether `basePrice` already includes difficulty but not the company cut | Log the param, compare `basePrice` with `3.8 * difficultyFactor * distance` |
-| P3 | Transfer legs | A two-leg route through a station. Count events per item, read `stockListEntity` per leg |
 | P4 | The on-time rule | Log `startTime`, `pickupTime`, `deliveryExtensionDuration`, `gameTime`, `isGoodQuality`, `getAdjustedDeliveryTime` and fit the rule |
 | P5 | What `timeInMs` is | A `loadCargoType` modifier pointing one cargo at a logging function |
 | P6 | How `getAdjustedDeliveryTime` moves with year | Read it for vegetables after `makeGameSetDateCmd` to 1900, 1950, 2000 |
@@ -193,6 +192,8 @@ Measured 2026-10-20, a logs train and a bus line:
 | Town rating patch | works: `ug_require "/game_mechanics/towns/town_util.tl"` from a game script returns the module the towns script uses, and a replaced `getRatingCargoDelivery` gets called by it |
 | Difficulty income | `allModParams[""]["advancedOptions.cargoIncome"]` and `passengerIncome` index `{0.5, 0.75, 1.0, 1.25, 1.5}` (`difficulty_util.tl:38`). Medium is index 3, factor 1.0, so a Medium save can't show whether `basePrice` includes it |
 | Passenger events | `SimEntityAtVehicleSystem`, `basePrice` set, no `SimCargo`, and no trip start time anywhere on the person, so the mod times the ride from the vehicle's `lineStopDepartures` at the boarding stop |
+| P3, multi-leg cargo | paid ONCE, at the final drop, on the whole trip's crow distance. Measured 2026-11-08 on a train -> truck route: 12 items, no event at the transfer, paid 989-1091 m against 1132 m pickup-to-drop crow and 1179 m for the truck leg alone. `pickupTime` is the FIRST pickup, so elapsed spans every leg and the transfer wait |
+| `SimCargo.pickupPoints[k].position` | world metres, one per leg, with that leg's `vehicle`, `line` and `carrier`. A train's reads sit up to a train length from the station (rail 923 m against 1211 m paid on one line). `api.engine.util.vehicle.getPosition(lastLeg.vehicle)` at the fare event gives the drop |
 
 Load-step probes, same dates:
 

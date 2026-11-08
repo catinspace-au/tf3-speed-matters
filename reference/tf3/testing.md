@@ -199,7 +199,7 @@ Two commands remove most of the waiting:
 - `makeGameSetDateCmd(date)` sets the calendar date. **This is the single most valuable testing affordance for this mod**, because almost everything here is a function of the year -- fuel price, vehicle age, production-end distance, availability windows. Jumping to 1890, 1935, 1979 and 2040 and asserting the numbers at each is a complete curve test inside one session.
 - `makeGameSetSpeedCmd(speedup)` and `makeGameSetCalendarSpeedCmd(millisPerDay)` control how fast time passes.
 
-`makeGamePerformSimulationStepsCmd(amount)` would advance the simulation a fixed number of steps, which is the cleanest way to test anything accrual-based. It sits in the **debug** record, so whether it is callable in a normal game is unverified. If it is, deterministic accrual tests become straightforward. If it is not, calendar-speed manipulation is the fallback.
+`api.cmd.debug.makeGamePerformSimulationStepsCmd(amount)` advances the simulation a fixed number of steps, and it works in a normal game: 200 game ms a step for both 100 and 1000 steps (measured 2026-11-08). That is slower than the speed setting, which runs linear up to 64x, 15.76 game days a real second at 54 fps, and a 3-month 4x run matches a 64x one within the A/A noise. Run long tests at 64x and keep the steps command for exact accrual.
 
 ### Savegame fixtures
 
@@ -248,6 +248,5 @@ The game ships its own Teal compiler at `base/content/base.zip!base/tl.lua`, so 
 | Asserting against elapsed real time rather than game date | Non-deterministic, and slow. Use `makeGameSetDateCmd` |
 | A harness mod left in the staging area during normal play | Its assertions run against a real game and spam the log |
 | Reading `stdout.txt` while the game is writing it | Partial lines. Grep for a complete terminator rather than assuming a line is whole |
-| Relying on `makeGamePerformSimulationStepsCmd` before confirming the debug record works | A deterministic harness built on a call that may be refused |
 
 *Sources: the game's own `api/tealdef/` declarations and `mods/release/` content, plus published TF3 mod repositories and their documentation. Paths measured on this host.*

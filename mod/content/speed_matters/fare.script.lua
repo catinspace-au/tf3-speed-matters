@@ -8,6 +8,7 @@ local function load(name)
 end
 
 local fare = load("fare")
+local delivery = load("delivery")
 local referenceSpeed = load("reference_speed")
 local townRating = load("town_rating")
 local ledger = load("fare_ledger")
@@ -371,6 +372,29 @@ end
 
 -- Each leg's pickup position and the last leg's vehicle position at the drop, in metres, with the straight-line
 -- distance of each leg, to settle what distance a multi-leg delivery is paid on. Logged lines only.
+-- Each leg the cargo rode as { carrier, referenceTopSpeed, share }, its share from the pickup positions and the
+-- last vehicle's position at the drop. nil when a leg's carrier is unknown, so the caller prices on the last leg.
+local function tripLegs(cargo, wanted, at)
+	local points = {}
+	for k, leg in ipairs(cargo.pickupPoints) do
+		points[k] = { leg.position.x, leg.position.y }
+	end
+	local okDrop, drop = pcall(api.engine.util.vehicle.getPosition, cargo.pickupPoints[#cargo.pickupPoints].vehicle)
+	if okDrop and drop then
+		points[#points + 1] = { drop.x, drop.y }
+	end
+	local shares = delivery.legShares(#points == #cargo.pickupPoints + 1 and points or nil, #cargo.pickupPoints)
+	local legs = {}
+	for k, leg in ipairs(cargo.pickupPoints) do
+		local carrier = carrierName(leg.carrier)
+		if carrier == nil then
+			return nil
+		end
+		legs[k] = { carrier = carrier, referenceTopSpeed = referenceFor(carrier, wanted, at), share = shares[k] }
+	end
+	return legs
+end
+
 local function legPositions(cargo)
 	local ok, text = pcall(function()
 		local points, parts = {}, {}
@@ -451,6 +475,10 @@ local function priceItem(id, p, c)
 			referenceTopSpeed = referenceFor(carrier, wanted, at),
 			toleranceSeconds = (tolerance and tolerance > 0) and tolerance or c.delivery.cargo.defaultToleranceSeconds,
 		}
+		if legs ~= nil and #legs > 1 then
+			local okLegs, trip = pcall(tripLegs, cargo, wanted, at)
+			item.legs = okLegs and trip or nil
+		end
 		local m, r = fare.cargo(item, c.delivery, c.vehicleCosts.base)
 		local delivered, townNote = nil, ""
 		if c.town.enabled and r ~= nil then

@@ -25,14 +25,16 @@ function fare.paidDistance(basePrice, incomePerMetre, difficulty)
 	return basePrice / rate
 end
 
--- Cargo: measured time since pickup against the expected time for the paid distance. Returns the multiplier and r.
+-- Cargo: measured time since the first pickup against the expected time for the paid distance, over every leg the
+-- item rode (`item.legs`, else one leg on `item.carrier`). Returns the multiplier and r.
 function fare.cargo(item, cfg, base)
 	local distance = fare.paidDistance(item.basePrice, item.incomePerMetre, item.difficulty)
 	if distance == nil or item.elapsedSeconds == nil then
 		return 1, nil
 	end
-	return delivery.multiplier(item.elapsedSeconds, distance, item.carrier, item.referenceTopSpeed,
-		item.toleranceSeconds, cfg.cargo, cfg, base, (item.stops or 0) + (cfg.cargo.endStops or 0))
+	local legs = item.legs or { { carrier = item.carrier, referenceTopSpeed = item.referenceTopSpeed, share = 1 } }
+	return delivery.tripMultiplier(item.elapsedSeconds, distance, legs, item.toleranceSeconds, cfg, base,
+		(item.stops or 0) + (cfg.cargo.endStops or 0))
 end
 
 -- Stops passed riding from line stop `from` to `to` (0-based) on a line of `count` stops, wrapping past the end.
