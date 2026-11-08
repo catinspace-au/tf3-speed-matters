@@ -484,6 +484,11 @@ function e2e.start(armToken, months, save)
 		if gameTime() < t0 then
 			return
 		end
+		-- New subsidy offers spawn at random, so two runs of one arm drift apart. Pausing them keeps runs comparable.
+		probe("subsidies paused", function()
+			api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Subvention", "setPause", true))
+			return "sent"
+		end)
 		local m = snapshot(t0, t0)
 		say(("start arm=%s months=%d save=%s run_speedup=%d t0=%s %s"):format(arm, months, save, speedup, fmt(t0), kv(m)))
 		if arm == "probe" then

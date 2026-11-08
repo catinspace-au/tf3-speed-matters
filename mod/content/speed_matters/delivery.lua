@@ -116,7 +116,7 @@ function delivery.tripMultiplier(elapsed, distance, legs, tolerance, cfg, base, 
 	if s ~= nil then
 		expected = expected + delivery.stopAllowance(stops, s.perStopSeconds[last], s.saturationStops[last])
 	end
-	if group.shelfLifeCap and tolerance and tolerance > 0 then
+	if (group.shelfLifeCap or 0) > 0 and tolerance and tolerance > 0 then
 		expected = math.min(expected, tolerance * group.shelfLifeCap)
 	end
 	local r = elapsed / expected

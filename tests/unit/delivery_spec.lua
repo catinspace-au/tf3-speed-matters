@@ -136,6 +136,17 @@ describe("trip fare multiplier", function()
 		assert.are.near(1, m, 1e-9)
 	end)
 
+	it("turns the cap off at 0", function()
+		local off = {}
+		for k, v in pairs(d) do
+			off[k] = v
+		end
+		off.cargo = setmetatable({ shelfLifeCap = 0 }, { __index = d.cargo })
+		local slow = delivery.expectedTrip(50000, legs, d, base, 120)
+		local _, r = delivery.tripMultiplier(slow, 50000, legs, 1125, off, base, 0)
+		assert.are.near(1, r, 1e-9)
+	end)
+
 	it("is neutral without an elapsed time or legs", function()
 		assert.are.equal(1, (delivery.tripMultiplier(nil, 2000, legs, 4500, d, base, 0)))
 		assert.are.equal(1, (delivery.tripMultiplier(100, 2000, {}, 4500, d, base, 0)))
