@@ -28,7 +28,12 @@ jobs:
       - name: unit tests
         run: |
           if [ -d tests/unit ]; then
-            luarocks show busted >/dev/null 2>&1 || luarocks install busted 2.3.0-1
+            # busted's rockspecs fetch GitHub archives, which time out from runners now and then. Each try keeps
+            # the rocks the last one installed.
+            for try in 1 2 3 4; do
+              luarocks show busted >/dev/null 2>&1 && break
+              luarocks install busted 2.3.0-1 || sleep 20
+            done
             busted tests/unit
           fi
 
