@@ -250,3 +250,21 @@ The game ships its own Teal compiler at `base/content/base.zip!base/tl.lua`, so 
 | Reading `stdout.txt` while the game is writing it | Partial lines. Grep for a complete terminator rather than assuming a line is whole |
 
 *Sources: the game's own `api/tealdef/` declarations and `mods/release/` content, plus published TF3 mod repositories and their documentation. Paths measured on this host.*
+
+## Building a test map from script
+
+Measured 2026-11-08 with `mod/content/speed_matters/dev_scenario.lua`, driven by a `catinspace_scenario__<name>` marker:
+
+| Step | Result |
+|---|---|
+| `app.startGame(StartGameParams)` from the `--script` main-menu state | works, no `setWaitForStartReadyGame` needed. Set `seed`, and `generateTowns`, `generateIndustries`, `generateAssets` to false for an empty repeatable map. With no params every run is a new random map, so build sites collide |
+| Straight track | works: `SimpleProposal` street proposal laid out like `mission.zip` `auto_builder/track_builder.tl`, `makeWorldBuildProposalCmd`. Nodes come back in `addedSegments` |
+| Rail depot | works: `ConstructionEntity` with `fileName = "::/depots/rail/rail_depot.con"`, `params = { seed = ... }`, `playerEntity = -1`, the list set whole (`proposal.constructionsToAdd = { c }`), ignoreErrors true. Its 6 frozen nodes run along y |
+| Modular rail station | NOT YET. `::/stations/rail/modular_station/modular_station.con` reports success and builds nothing. Tried: modules from its own `createTemplateFn` (11), as bare names, as `{ name, variant, metadata }`, and in the saved form `{ variant = 0, name = "::/stations/..." }` with the saved params (`specialization, length, tracks, seed, year`); `autoFillSlots`; player-owned and unowned; errors on and off. `<file>@0` is rejected ("can't be cast"). A save's station stores `params = { specialization=1, length=3, tracks=1, seed=1, year=1900, upgrade=true }` and 13 modules (TestMod2, entity 27337) |
+
+Traps:
+- Resource names are `::/` plus the content folder and zip path: `::/stations/rail/...`, `::/depots/rail/...`, not `station/rail/...`. A wrong name asserts `ResTypeRep.h:233` index -1, which reaches Lua as `std::exception`.
+- `proposal.constructionsToAdd[1] = c` edits a copy of a native list: the proposal goes out empty and "succeeds". Set the list whole.
+- The build callback is `(result, success, resultEntities)`. `result.resultEntities` is empty, the third argument holds the new entities.
+- `rawget`/`rawset` are nil in the script state.
+

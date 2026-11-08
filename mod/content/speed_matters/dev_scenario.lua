@@ -1,7 +1,9 @@
 -- Dev scenario probe. dev_autoload.lua hands over when a `catinspace_scenario__<name>` marker exists: this starts a
--- new game from the main menu, then tries to build one straight track and a rail station, logs each result and quits.
+-- new game from the main menu, then runs the build steps in order, each waiting for its build callback, logs every
+-- result and quits.
 local TAG = "[SpeedMatters] scenario: "
-local TIMEOUT_FRAMES = 60 * 60 * 6
+local TIMEOUT_FRAMES = 60 * 60 * 8
+local STEP_GAP_FRAMES = 60
 
 local scenario = {}
 
@@ -9,34 +11,52 @@ local function say(s)
 	pcall(function() log.message(TAG .. s) end)
 end
 
-local function try(label, fn)
-	local ok, result = pcall(fn)
-	say(("%s %s %s"):format(label, ok and "ok" or "failed", tostring(result)))
-	return ok, result
+local function node(entity)
+	local n = api.engine.getComponent(entity, api.type.ComponentType.BASE_NODE)
+	return n and n.position
 end
 
--- One straight track from (x0, y) to (x1, y) on the ground, laid out like the shipped track builder
--- (mission.zip mission/tasks/auto_builder/track_builder.tl:7-74).
-local function buildTrack(x0, x1, y, done)
-	local z0 = api.engine.terrain.getHeightAt(api.type.Vec2f.new(x0, y))
-	local z1 = api.engine.terrain.getHeightAt(api.type.Vec2f.new(x1, y))
+local function height(x, y)
+	return api.engine.terrain.getHeightAt(api.type.Vec2f.new(x, y))
+end
+
+local function send(proposal, done, ignoreErrors)
+	api.cmd.sendCommand(api.cmd.makeWorldBuildProposalCmd(proposal, nil, ignoreErrors == true, false), function(res, success, entities)
+		local ok, err = pcall(done, res, success, entities)
+		if not ok then
+			say("callback failed: " .. tostring(err))
+		end
+	end)
+end
+
+-- One straight track between two points, either of which may be an existing node entity, laid out like the shipped
+-- track builder (mission.zip mission/tasks/auto_builder/track_builder.tl:7-74).
+local function track(from, to, done)
 	local proposal = api.type.SimpleProposal.new()
-	local node0 = api.type.NodeAndEntity.new()
-	node0.entity = -3
-	node0.comp.position = api.type.Vec3f.new(x0, y, z0)
-	local node1 = api.type.NodeAndEntity.new()
-	node1.entity = -4
-	node1.comp.position = api.type.Vec3f.new(x1, y, z1)
+	local adds = {}
+	local function endPoint(p, id)
+		if type(p) == "number" then
+			return p, node(p)
+		end
+		local n = api.type.NodeAndEntity.new()
+		n.entity = id
+		n.comp.position = api.type.Vec3f.new(p[1], p[2], height(p[1], p[2]))
+		adds[#adds + 1] = n
+		return id, n.comp.position
+	end
+	local e0, p0 = endPoint(from, -3)
+	local e1, p1 = endPoint(to, -4)
 	local edge = api.type.SegmentAndEntity.new()
 	edge.entity = -1
-	edge.comp.node0 = -3
-	edge.comp.node1 = -4
-	edge.comp.tangent0 = api.type.Vec3f.new(x1 - x0, 0, z1 - z0)
-	edge.comp.tangent1 = api.type.Vec3f.new(x1 - x0, 0, z1 - z0)
+	edge.comp.node0 = e0
+	edge.comp.node1 = e1
+	local t = api.type.Vec3f.new(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z)
+	edge.comp.tangent0 = t
+	edge.comp.tangent1 = t
 	edge.comp.type = api.type["enum"].BaseEdgeType.NORMAL
 	edge.comp.typeIndex = 1
-	edge.comp.position0 = node0.comp.position
-	edge.comp.position1 = node1.comp.position
+	edge.comp.position0 = p0
+	edge.comp.position1 = p1
 	edge.type = 1
 	local templateName = "::/infrastructure/track/simple/simple_catenary.street_template"
 	local template = api.res.streetTemplateRep.get(api.res.streetTemplateRep.find(templateName))
@@ -44,95 +64,259 @@ local function buildTrack(x0, x1, y, done)
 	edge.comp.roadTemplate = templateName
 	edge.comp.roadStyle = template.streetStyle
 	edge.comp.roadType = api.type["enum"].RoadType.TRACK
-	proposal.streetProposal.nodesToAdd = { node0, node1 }
+	proposal.streetProposal.nodesToAdd = adds
 	proposal.streetProposal.edgesToAdd = { edge }
-	api.cmd.sendCommand(api.cmd.makeWorldBuildProposalCmd(proposal, nil, false, false), function(res, success)
-		local nodes = "?"
-		pcall(function()
-			local seg = res.proposal.proposal.addedSegments[1]
-			nodes = tostring(seg.comp.node0) .. "," .. tostring(seg.comp.node1)
-		end)
-		done(success, nodes)
-	end)
-	return ("sent %.0f..%.0f at y %.0f, z %.1f..%.1f"):format(x0, x1, y, z0, z1)
+	send(proposal, function(_res, success) done(success) end)
+	return ("%.0f,%.0f -> %.0f,%.0f"):format(p0.x, p0.y, p1.x, p1.y)
 end
 
--- A rail station construction centred at (x, y), the construction form of the shipped mission helper
--- (mission.zip mission/mission_framework/mission_framework_util_entity.tl:98-120).
-local function buildStation(x, y, done)
-	local z = api.engine.terrain.getHeightAt(api.type.Vec2f.new(x, y))
+-- A construction at (x, y), the form of the shipped mission helper
+-- (mission.zip mission/mission_framework/mission_framework_util_entity.tl:98-120). Calls done(entity) with the new
+-- construction entity, or nil.
+local function construction(fileName, x, y, done, extra, autoFill, strict)
 	local proposal = api.type.SimpleProposal.new()
 	local c = api.type.SimpleProposal.ConstructionEntity.new()
-	c.fileName = "station/rail/modular_station/modular_station.con"
-	c.playerEntity = api.engine.util.getPlayer()
-	c.name = "Scenario station"
+	c.fileName = fileName
+	-- A depot builds unowned, as the shipped mission helper does. A station is owned by the player.
+	c.playerEntity = strict and api.engine.util.getPlayer() or -1
+	c.name = fileName:match("([^/]+)%.con$")
 	c.transf = api.type.Mat4f.new(
 		api.type.Vec4f.new(1, 0, 0, 0), api.type.Vec4f.new(0, 1, 0, 0),
-		api.type.Vec4f.new(0, 0, 1, 0), api.type.Vec4f.new(x, y, z, 1))
-	pcall(function() c.autoFillSlots = true end)
-	proposal.constructionsToAdd[1] = c
-	api.cmd.sendCommand(api.cmd.makeWorldBuildProposalCmd(proposal, nil, false, false), function(res, success)
-		local errs = "?"
-		pcall(function() errs = tostring(res.resultProposalData.errorState.messages[1]) end)
-		done(success, errs)
+		api.type.Vec4f.new(0, 0, 1, 0), api.type.Vec4f.new(x, y, height(x, y), 1))
+	c.params = { seed = math.floor(7 * x + 3 * y) }
+	for k, v in pairs(extra or {}) do
+		c.params[k] = v
+	end
+	if autoFill then
+		c.autoFillSlots = true
+	end
+	-- The list is native, so it is set whole, as the shipped helper does.
+	proposal.constructionsToAdd = { c }
+	send(proposal, function(res, success, entities)
+		local entity, seen, err = nil, {}, "none"
+		pcall(function()
+			for _, pair in pairs(entities or res.resultEntities or {}) do
+				local e = type(pair) == "table" and pair[1] or pair
+				seen[#seen + 1] = tostring(e)
+				if type(e) == "number" and api.engine.getComponent(e, api.type.ComponentType.CONSTRUCTION) ~= nil then
+					entity = e
+				end
+			end
+		end)
+		pcall(function()
+			local es = res.resultProposalData.errorState
+			err = tostring(es.critical) .. " " .. tostring(es.messages and es.messages[1])
+		end)
+		-- resultEntities comes back empty in this state, so find the construction by file and nearest frozen node.
+		if success and entity == nil then
+			entity = scenario.findConstruction(fileName, x, y)
+		end
+		say(("  %s success=%s entities=[%s] error=%s found=%s"):format(fileName, tostring(success), table.concat(seen, ","), err, tostring(entity)))
+		done(success and entity or nil)
+	end, not strict)
+	return ("%s at %.0f,%.0f"):format(fileName, x, y)
+end
+
+-- The construction built from `fileName` whose frozen nodes sit nearest (x, y), within 300 m.
+function scenario.findConstruction(fileName, x, y)
+	local best, bestDistance
+	api.engine.forEachEntityWithComponent(function(e)
+		local c = api.engine.getComponent(e, api.type.ComponentType.CONSTRUCTION)
+		if c and (tostring(c.fileName) == fileName or tostring(c.fileName) == fileName:gsub("@%d+$", "")) then
+			for _, n in ipairs(c.frozenNodes) do
+				local p = node(n)
+				if p then
+					local d = math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2)
+					if d < 300 and (bestDistance == nil or d < bestDistance) then
+						best, bestDistance = e, d
+					end
+				end
+			end
+		end
+	end, api.type.ComponentType.CONSTRUCTION)
+	return best
+end
+
+-- A construction's frozen nodes as id@x,y, the two ends along its longer axis, and that axis ("x" or "y").
+local function ends(entity)
+	local c = api.engine.getComponent(entity, api.type.ComponentType.CONSTRUCTION)
+	local list, pts = {}, {}
+	for _, n in ipairs(c.frozenNodes) do
+		local p = node(n)
+		if p then
+			list[#list + 1] = ("%d@%.0f,%.0f"):format(n, p.x, p.y)
+			pts[#pts + 1] = { n, p.x, p.y }
+		end
+	end
+	local function spread(i)
+		local lo, hi = math.huge, -math.huge
+		for _, q in ipairs(pts) do
+			lo, hi = math.min(lo, q[i]), math.max(hi, q[i])
+		end
+		return hi - lo
+	end
+	local axis = spread(2) >= spread(3) and 2 or 3
+	local first, last
+	for _, q in ipairs(pts) do
+		if first == nil or q[axis] < first[axis] then first = q end
+		if last == nil or q[axis] > last[axis] then last = q end
+	end
+	local info = ("nodes=%d [%s] stations=%d depots=%d axis=%s"):format(#list, table.concat(list, " "), #c.stations,
+		#c.depots, axis == 2 and "x" or "y")
+	return first and first[1], last and last[1], info, axis == 2 and "x" or "y"
+end
+
+-- Modules for a modular rail station from the station's own template script, the call the build menu makes
+-- (stations/rail.zip rail/modular_station/modular_station.script.lua createTemplateFn). The script defines a global
+-- data(), so the harness's is put back after.
+local function stationModules(year)
+	local saved = data
+	local ok, result = pcall(function()
+		require("/stations/rail/modular_station/modular_station.script.lua")
+		local fns = data()
+		return fns.createTemplateFn({}, { templateIndex = 0, year = year, tracks = 0, length = 2, trackType = 1, catenary = 1 })
 	end)
-	return ("sent at %.0f,%.0f z %.1f"):format(x, y, z)
+	data = saved
+	if not ok then
+		say("station template failed: " .. tostring(result))
+		return nil
+	end
+	local modules, n, sample = {}, 0, ""
+	for id, m in pairs(result) do
+		n = n + 1
+		-- A saved station stores { variant, name } with a "::" prefix, which the template's names lack.
+		local name = type(m) == "string" and m or m.name
+		if name:sub(1, 2) ~= "::" then
+			name = "::" .. name
+		end
+		modules[id] = { name = name, variant = 0 }
+		if n == 1 then sample = tostring(id) .. "=" .. tostring(type(m) == "string" and m or m.name) end
+	end
+	say("station template modules=" .. n .. " first " .. sample)
+	return modules
 end
 
 function scenario.start(name)
-	local stage, frames, stageAt = "menu", 0, 0
+	local stage, frames, stageAt, busy = "menu", 0, 0, false
+	local found = {}
 	local runner = {}
 	say("start " .. name)
+
+	local STATION = "::/stations/rail/modular_station/modular_station.con"
+	local DEPOT = "::/depots/rail/rail_depot.con"
+	local function template(year)
+		return { templateIndex = 0, year = year, tracks = 1, length = 3, trackType = 1, catenary = 1, specialization = 1 }
+	end
+	local function keep(key, e)
+		found[key] = e
+		if e then
+			found[key .. "First"], found[key .. "Last"], found[key .. "Info"], found[key .. "Axis"] = ends(e)
+		end
+		say(key .. " entity=" .. tostring(e) .. " " .. tostring(found[key .. "Info"]))
+	end
+
+	local steps = {
+		{ "station A, template modules", function(next)
+			local year = api.engine.util.getYear()
+			local extra = template(year)
+			extra.modules = stationModules(year)
+			return construction(STATION, 0, 0, function(e) keep("a", e) next() end, extra, false, true)
+		end },
+		{ "station B, template modules", function(next)
+			local bx, by = 1200, 0
+			if found.aAxis == "y" then bx, by = 0, 1200 end
+			local year = api.engine.util.getYear()
+			local extra = template(year)
+			extra.modules = stationModules(year)
+			return construction(STATION, bx, by, function(e) keep("b", e) next() end, extra, false, true)
+		end },
+		{ "depot", function(next)
+			return construction(DEPOT, -500, -500, function(e) keep("depot", e) next() end)
+		end },
+		{ "track A to B", function(next)
+			local from, to = found.aLast, found.bFirst
+			if not (from and to) then
+				from, to = found.aLast, found.aLast and { node(found.aLast).x + 600, node(found.aLast).y } or nil
+				if found.aAxis == "y" and from then to = { node(from).x, node(from).y + 600 } end
+			end
+			if not (from and to) then
+				return "skipped, no station end"
+			end
+			return track(from, to, function(success)
+				say("track from A built=" .. tostring(success))
+				next()
+			end)
+		end },
+		{ "track depot to A", function(next)
+			if not (found.depotLast and found.aFirst) then
+				return "skipped, no depot or station end"
+			end
+			return track(found.depotLast, found.aFirst, function(success)
+				say("track depot to A built=" .. tostring(success))
+				next()
+			end)
+		end },
+	}
+	local step = 0
 
 	local function setStage(s)
 		stage, stageAt = s, frames
 		say("stage " .. s)
 	end
 
+	local function runStep()
+		step = step + 1
+		local s = steps[step]
+		if s == nil then
+			setStage("finished")
+			return
+		end
+		busy = true
+		local ok, result = pcall(s[2], function() busy = false end)
+		say(("%s %s %s"):format(s[1], ok and "sent" or "failed", tostring(result)))
+		if not ok or tostring(result):match("^skipped") then
+			busy = false
+		end
+		stageAt = frames
+	end
+
 	function runner.update()
 		frames = frames + 1
 		if frames > TIMEOUT_FRAMES then
-			say("timeout in stage " .. stage .. ", quitting")
+			say("timeout in stage " .. stage .. " step " .. step .. ", quitting")
 			pcall(app.quit, true)
 			return
 		end
 		if stage == "menu" then
-			try("startGame", function()
-				app.startGame()
-				return "called"
+			local ok, err = pcall(function()
+				local params = api.type.StartGameParams.new()
+				params.seed = "speedmatters"
+				params.generateTowns = false
+				params.generateIndustries = false
+				params.generateAssets = false
+				app.startGame(params)
 			end)
+			say("startGame " .. (ok and "called" or ("failed " .. tostring(err))))
 			setStage("starting")
 		elseif stage == "starting" then
 			if (frames - stageAt) % 120 == 0 then
 				local okW, waiting = pcall(app.isWaitForStartReadyGame)
-				local okP, progress = pcall(function() return app.getProgressMonitor():getProgress() end)
-				say(("waiting=%s progress=%s"):format(tostring(okW and waiting), tostring(okP and progress)))
-				if okW and waiting and (not okP or progress >= 1) then
-					try("startReadyGame", function() app.startReadyGame() return "called" end)
+				if okW and waiting then
+					pcall(app.startReadyGame)
 				end
 			end
-		elseif stage == "ingame" and frames - stageAt == 180 then
-			try("track", function()
-				return buildTrack(-300, 300, 0, function(success, nodes)
-					say(("track built=%s nodes=%s"):format(tostring(success), nodes))
-				end)
-			end)
-			setStage("track")
-		elseif stage == "track" and frames - stageAt == 180 then
-			try("station", function()
-				return buildStation(0, 200, function(success, errs)
-					say(("station built=%s first error=%s"):format(tostring(success), errs))
-				end)
-			end)
-			setStage("station")
-		elseif stage == "station" and frames - stageAt == 300 then
+		elseif stage == "ingame" then
+			if not busy and frames - stageAt >= STEP_GAP_FRAMES then
+				runStep()
+			end
+		elseif stage == "finished" and frames - stageAt == 300 then
 			say("done " .. name)
 			pcall(app.quit, true)
 		end
 	end
 
-	function runner.handleEvent(id, evName, _param)
-		if evName == "ready" and (stage == "starting" or stage == "menu") then
+	function runner.handleEvent(_id, evName, _param)
+		if evName == "ready" and stage == "starting" then
 			setStage("ingame")
 		end
 	end

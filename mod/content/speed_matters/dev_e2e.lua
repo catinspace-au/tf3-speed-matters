@@ -157,6 +157,42 @@ local function takeLoan(wantModRate)
 	return "no offer to take"
 end
 
+-- The stored params of the save's first modular rail station: every key, and the first three modules in full, to
+-- copy when a script builds a station.
+local function stationParams()
+	local out = {}
+	api.engine.forEachEntityWithComponent(function(e)
+		if #out > 0 then
+			return
+		end
+		local c = component(e, "CONSTRUCTION")
+		if tostring(c.fileName) ~= "::/stations/rail/modular_station/modular_station.con" then
+			return
+		end
+		local p = c.params
+		local keys = {}
+		for k, v in pairs(p) do
+			if k ~= "modules" then
+				keys[#keys + 1] = tostring(k) .. "=" .. tostring(v)
+			end
+		end
+		out[#out + 1] = ("entity %d params {%s}"):format(e, table.concat(keys, ","))
+		local n = 0
+		for id, m in pairs(p.modules or {}) do
+			n = n + 1
+			if n <= 3 then
+				local fields = {}
+				for k, v in pairs(type(m) == "table" and m or { value = m }) do
+					fields[#fields + 1] = tostring(k) .. "=" .. tostring(v)
+				end
+				out[#out + 1] = ("module %s {%s}"):format(tostring(id), table.concat(fields, ","))
+			end
+		end
+		out[#out + 1] = "modules=" .. n
+	end, api.type.ComponentType.CONSTRUCTION)
+	return #out > 0 and table.concat(out, " | ") or "no modular rail station"
+end
+
 local function logbookNames(entity)
 	local book = component(entity, "LOG_BOOK")
 	if book == nil then
@@ -488,6 +524,7 @@ function e2e.start(armToken, months, save)
 		say(("start arm=%s months=%d save=%s run_speedup=%d t0=%s %s"):format(arm, months, save, speedup, fmt(t0), kv(m)))
 		if arm == "probe" then
 			probe("loan take", function() return takeLoan(false) end)
+			probe("station params", stationParams)
 		end
 		if arm == "speed" then
 			stage = "sweep"
