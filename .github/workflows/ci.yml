@@ -19,11 +19,16 @@ jobs:
         with:
           luaVersion: "luajit-2.1"
       - uses: leafo/gh-actions-luarocks@35d062def313a7699a0d513e996bcf4352f05389 # v6.1.0
+      # A rock fetched fresh every run fails the build whenever one download host stalls.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .luarocks
+          key: luarocks-${{ runner.os }}-luajit-2.1-busted-2.3.0-1
       - run: tools/check
       - name: unit tests
         run: |
           if [ -d tests/unit ]; then
-            luarocks install busted 2.3.0-1
+            luarocks show busted >/dev/null 2>&1 || luarocks install busted 2.3.0-1
             busted tests/unit
           fi
 
