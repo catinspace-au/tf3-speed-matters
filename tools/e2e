@@ -228,7 +228,7 @@ def main() -> int:
     args = parser.parse_args()
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
-    known = ("mod", "base", "nolevel", "speed", "probe")
+    known = ("mod", "base", "nolevel", "inspect", "speed", "probe")
     known += ("fleetold", "fleetnew", "basefleetold", "basefleetnew")
     unknown = [a for a in arms if a not in known]
     if unknown or args.months < 1 or args.reps < 1:

@@ -34,6 +34,8 @@ local IDLE_WAIT_S = 90
 -- both arms, so idle cash on the booked balance does not swamp the flows. The unit tests own erosion.
 local ARMS = {
 	mod = { "inflation.erosion" },
+	-- Logs how the save's road stations and depots join their streets, the reference for scripted maps.
+	inspect = { "inflation.erosion" },
 	-- The mod with cargo pay by shelf life off, the A/B for that one feature.
 	nolevel = { "inflation.erosion", "delivery.cargo.payLevel" },
 	speed = { "inflation.erosion" },
@@ -169,6 +171,30 @@ end
 
 -- The stored params of the save's first modular rail station: every key, and the first three modules in full, to
 -- copy when a script builds a station.
+-- Each road station and depot: file, then every frozen node as id@x,y:street edges. A node the player's street joins
+-- carries 2 or more, which shows which node a working build joins.
+local function roadJoins()
+	local edges = api.engine.system.streetSystem.getNode2StreetEdgeMap()
+	local parts = {}
+	api.engine.forEachEntityWithComponent(function(e)
+		local c = component(e, "CONSTRUCTION")
+		local file = c and tostring(c.fileName) or ""
+		if not (file:match("stations/street") or file:match("stations/road") or file:match("depots/road")) then
+			return
+		end
+		local nodes = {}
+		for _, n in ipairs(c.frozenNodes) do
+			local p = component(n, "BASE_NODE")
+			local list = edges[n]
+			if p then
+				nodes[#nodes + 1] = ("%d@%.1f,%.1f:%d"):format(n, p.position.x, p.position.y, list and #list or 0)
+			end
+		end
+		parts[#parts + 1] = ("%s{%s}"):format(file:match("([^/]+)%.con$") or file, table.concat(nodes, " "))
+	end, api.type.ComponentType.CONSTRUCTION)
+	return table.concat(parts, " | ")
+end
+
 local function stationParams()
 	local out = {}
 	api.engine.forEachEntityWithComponent(function(e)
@@ -632,6 +658,16 @@ function e2e.start(armToken, months, save)
 		if arm == "probe" then
 			probe("loan take", function() return takeLoan(false) end)
 			probe("station params", stationParams)
+		end
+		if arm == "inspect" then
+			probe("road joins", roadJoins)
+			probe("line problems", function()
+				local parts = {}
+				for _, pair in ipairs(api.engine.system.lineSystem.getProblemLines(api.engine.util.getPlayer())) do
+					parts[#parts + 1] = ("%d:%d"):format(pair[1], pair[2])
+				end
+				return table.concat(parts, " ")
+			end)
 		end
 		if arm:match("fleet") then
 			probe("set date", function()

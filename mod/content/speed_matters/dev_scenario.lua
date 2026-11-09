@@ -97,15 +97,18 @@ end
 -- A construction at (x, y), the form of the shipped mission helper
 -- (mission.zip mission/mission_framework/mission_framework_util_entity.tl:98-120). Calls done(entity) with the new
 -- construction entity, or nil.
-local function construction(fileName, x, y, done, extra, autoFill, strict)
+local function construction(fileName, x, y, done, extra, autoFill, strict, degrees)
 	local proposal = api.type.SimpleProposal.new()
 	local c = api.type.SimpleProposal.ConstructionEntity.new()
 	c.fileName = fileName
 	-- A depot builds unowned, as the shipped mission helper does. A station is owned by the player.
 	c.playerEntity = strict and api.engine.util.getPlayer() or -1
 	c.name = fileName:match("([^/]+)%.con$")
+	-- Turned `degrees` anticlockwise about its placement point. At 0 a depot or terminal entrance faces -y.
+	local a = math.rad(degrees or 0)
+	local cs, sn = math.floor(math.cos(a) * 1e6 + 0.5) / 1e6, math.floor(math.sin(a) * 1e6 + 0.5) / 1e6
 	c.transf = api.type.Mat4f.new(
-		api.type.Vec4f.new(1, 0, 0, 0), api.type.Vec4f.new(0, 1, 0, 0),
+		api.type.Vec4f.new(cs, sn, 0, 0), api.type.Vec4f.new(-sn, cs, 0, 0),
 		api.type.Vec4f.new(0, 0, 1, 0), api.type.Vec4f.new(x, y, height(x, y), 1))
 	c.params = { seed = math.floor(7 * x + 3 * y) }
 	for k, v in pairs(extra or {}) do
@@ -644,7 +647,10 @@ function scenario.start(name)
 	-- built as a road depot replaced by the terminal, the way the rail station builds.
 	local ROAD_DEPOT = "::/depots/road/road_depot/road_depot.con"
 	local TERMINAL = "::/stations/street/modular_street_station/modular_terminal.con"
-	local function terminal(key, x, y)
+	-- Built straight from its file a terminal makes no proposal data (road16), so it replaces a road depot. That leaves a
+	-- two-node street stub where a played save's terminal has one frozen node, and a line between two of them has no
+	-- path (road9-16).
+	local function terminal(key, x, y, degrees)
 		return function(next)
 			return construction(ROAD_DEPOT, x, y, function(placeholder)
 				if not placeholder then
@@ -679,7 +685,7 @@ function scenario.start(name)
 					say(("%s terminal=%s street ends [%s]"):format(key, tostring(found[key]), table.concat(list, " ")))
 					next()
 				end, false)
-			end, nil, nil, true)
+			end, nil, nil, true, degrees)
 		end
 	end
 	-- A construction's real street entrance: of the nodes free within its own frozen edges, the one farthest from where
@@ -696,14 +702,15 @@ function scenario.start(name)
 		end
 		return best
 	end
-	-- Terminal and depot entrances face south (-y), so the junction sits south of them and every street leaves an
-	-- entrance the way it faces. With X to the north, the street from A swung back through the terminal (NO_PATH, road12).
-	local X = { 0, -300 }
-	local DEPOT_AT = { -300, -100 }
+	-- Every street runs straight out of an entrance and meets the others square on: a junction turned back past about
+	-- 90 degrees gets no lane connection, so the line had no path (road12-14). A faces south, B is turned to face north
+	-- on the same line, and the depot is turned to face west into a T at X.
+	local X = { 0, -200 }
+	local DEPOT_AT = { 135, -200 }
 	local roadSteps = {
 		steps[1],
-		{ "terminal A", terminal("stopA", 0, 200) },
-		{ "terminal B", terminal("stopB", 400, 200) },
+		{ "terminal A", terminal("stopA", 0, 200, 0) },
+		{ "terminal B", terminal("stopB", 0, -600, 180) },
 		{ "street A to X", function(next)
 			local from = streetEndNear(found.stopA, X[1], X[2])
 			if not from then
@@ -725,7 +732,7 @@ function scenario.start(name)
 			end, true)
 		end },
 		{ "road depot", function(next)
-			-- A road depot at (x, y) has its street ends at (x, y - 35) and (x, y - 20).
+			-- A road depot at (x, y) has its entrance 35 m out along the way it faces, here west to (x - 35, y).
 			found.street = X
 			return construction(ROAD_DEPOT, DEPOT_AT[1], DEPOT_AT[2], function(e)
 				found.rdepot = e
@@ -739,7 +746,7 @@ function scenario.start(name)
 				end
 				say(("road depot entity=%s street ends [%s]"):format(tostring(e), table.concat(list, " ")))
 				next()
-			end, nil, nil, true)
+			end, nil, nil, true, -90)
 		end },
 		{ "street to depot", function(next)
 			local from = nodeNear(found.street[1], found.street[2], true)
