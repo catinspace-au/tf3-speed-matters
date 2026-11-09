@@ -29,14 +29,21 @@ local function send(proposal, done, ignoreErrors)
 	end)
 end
 
--- One straight track between two points, either of which may be an existing node entity, laid out like the shipped
--- track builder (mission.zip mission/tasks/auto_builder/track_builder.tl:7-74).
-local function track(from, to, done)
+-- One track between two points, laid out like the shipped track builder
+-- (mission.zip mission/tasks/auto_builder/track_builder.tl:7-74). An end is a node entity, a free track end from
+-- trackEnds (the edge leaves along its outward direction, so ends a little out of line meet in an S-curve, not a kink),
+-- or an { x, y } point.
+local STREET_TEMPLATE = "::/infrastructure/street/country/country_old_small.street_template"
+local TRACK_TEMPLATE = "::/infrastructure/track/simple/simple_catenary.street_template"
+
+local function track(from, to, done, street)
 	local proposal = api.type.SimpleProposal.new()
 	local adds = {}
 	local function endPoint(p, id)
 		if type(p) == "number" then
 			return p, node(p)
+		elseif p.n then
+			return p.n, node(p.n)
 		end
 		local n = api.type.NodeAndEntity.new()
 		n.entity = id
@@ -50,24 +57,31 @@ local function track(from, to, done)
 	edge.entity = -1
 	edge.comp.node0 = e0
 	edge.comp.node1 = e1
-	local t = api.type.Vec3f.new(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z)
-	edge.comp.tangent0 = t
-	edge.comp.tangent1 = t
+	local cx, cy, cz = p1.x - p0.x, p1.y - p0.y, p1.z - p0.z
+	local length = math.sqrt(cx * cx + cy * cy)
+	local function along(dx, dy, sign)
+		local d = math.sqrt(dx * dx + dy * dy)
+		return api.type.Vec3f.new(sign * dx / d * length, sign * dy / d * length, cz)
+	end
+	local chord = api.type.Vec3f.new(cx, cy, cz)
+	edge.comp.tangent0 = type(from) == "table" and from.dx and along(from.dx, from.dy, 1) or chord
+	edge.comp.tangent1 = type(to) == "table" and to.dx and along(to.dx, to.dy, -1) or chord
 	edge.comp.type = api.type["enum"].BaseEdgeType.NORMAL
 	edge.comp.typeIndex = 1
 	edge.comp.position0 = p0
 	edge.comp.position1 = p1
-	edge.type = 1
-	local templateName = "::/infrastructure/track/simple/simple_catenary.street_template"
+	edge.type = street and 0 or 1
+	local templateName = street and STREET_TEMPLATE or TRACK_TEMPLATE
 	local template = api.res.streetTemplateRep.get(api.res.streetTemplateRep.find(templateName))
 	edge.comp.laneConfigs = template.laneConfigs
 	edge.comp.roadTemplate = templateName
 	edge.comp.roadStyle = template.streetStyle
-	edge.comp.roadType = api.type["enum"].RoadType.TRACK
+	edge.comp.roadType = street and api.type["enum"].RoadType.STREET or api.type["enum"].RoadType.TRACK
 	proposal.streetProposal.nodesToAdd = adds
 	proposal.streetProposal.edgesToAdd = { edge }
-	send(proposal, function(res, success)
-		if not success then
+	send(proposal, function(res, success, entities)
+		-- ignoreErrors can report success for a proposal that built nothing, so a street's errors always show.
+		if not success or street then
 			pcall(function()
 				local es = res.resultProposalData.errorState
 				local msgs = {}
@@ -75,7 +89,7 @@ local function track(from, to, done)
 				say(("  track error critical=%s [%s]"):format(tostring(es.critical), table.concat(msgs, "; ")))
 			end)
 		end
-		done(success)
+		done(success, entities)
 	end, true)
 	return ("%.0f,%.0f -> %.0f,%.0f"):format(p0.x, p0.y, p1.x, p1.y)
 end
@@ -189,14 +203,14 @@ end
 
 -- A construction's free track ends: nodes in exactly one of its frozen track edges, with that edge's outward
 -- direction, sorted along `axis`. A station's other frozen nodes belong to platforms and lanes.
-local function trackEnds(entity)
+local function trackEnds(entity, streets)
 	local c = api.engine.getComponent(entity, api.type.ComponentType.CONSTRUCTION)
 	local degree, dir = {}, {}
 	for _, e in ipairs(c.frozenEdges) do
 		local edge = api.engine.getComponent(e, api.type.ComponentType.BASE_EDGE)
 		-- TF3 has no track edge component, only BASE_EDGE_STREET, so an edge without it is track.
 		local street = api.engine.getComponent(e, api.type.ComponentType.BASE_EDGE_STREET)
-		if edge and street == nil then
+		if edge and (street ~= nil) == (streets == true) then
 			for _, side in ipairs({ { edge.node0, edge.node1 }, { edge.node1, edge.node0 } }) do
 				degree[side[1]] = (degree[side[1]] or 0) + 1
 				local a, b = node(side[1]), node(side[2])
@@ -237,11 +251,16 @@ end
 -- unpowered passenger cars.
 local function railModels(year)
 	local unit, loco, car
+	local rails, failures, firstError = 0, 0, nil
 	for id in pairs(api.res.modelRep.getAll()) do
-		pcall(function()
+		local ok, err = pcall(function()
 			local md = api.res.modelRep.get(id).metadata
 			local tv, rail = md.transportVehicle, md.railVehicle
-			if not (tv and rail) or md.availability.yearFrom > year or (md.availability.yearTo ~= 0 and md.availability.yearTo < year) then
+			if not (tv and rail) then
+				return
+			end
+			rails = rails + 1
+			if md.availability.yearFrom > year or (md.availability.yearTo ~= 0 and md.availability.yearTo < year) then
 				return
 			end
 			local passengers = false
@@ -253,24 +272,58 @@ local function railModels(year)
 					end
 				end
 			end
-			local powered = #rail.engines > 0
+			-- Engines sit on landVehicle (reference/tf3/vehicle-metadata.md). Wagons have none.
+			local land = md.landVehicle
+			local powered = land ~= nil and land.engines ~= nil and #land.engines > 0
 			if powered and passengers then unit = unit or id
 			elseif powered then loco = loco or id
 			elseif passengers then car = car or id end
 		end)
+		if not ok then
+			failures = failures + 1
+			firstError = firstError or tostring(err)
+		end
 	end
+	say(("rail models year=%s rail=%d failed=%d first error=%s"):format(tostring(year), rails, failures, tostring(firstError)))
 	return unit, loco, car
+end
+
+-- A road model on sale this year that carries passengers, or nil.
+local function busModel(year)
+	for id in pairs(api.res.modelRep.getAll()) do
+		local ok, found = pcall(function()
+			local md = api.res.modelRep.get(id).metadata
+			local tv = md.transportVehicle
+			if not (tv and md.roadVehicle) or md.availability.yearFrom > year
+				or (md.availability.yearTo ~= 0 and md.availability.yearTo < year) then
+				return false
+			end
+			for i = 1, #tv.compartments do
+				for j = 1, #tv.compartments[i].loadConfigs do
+					local inc = tv.compartments[i].loadConfigs[j].cargoEntry.cargoTypeSet.cargoClassesIncluded
+					for k = 1, #inc do
+						if tostring(inc[k]) == "PASSENGERS" then return true end
+					end
+				end
+			end
+			return false
+		end)
+		if ok and found then
+			return id
+		end
+	end
 end
 
 -- Modules for a modular rail station from the station's own template script, the call the build menu makes
 -- (stations/rail.zip rail/modular_station/modular_station.script.lua createTemplateFn). The script defines a global
 -- data(), so the harness's is put back after.
-local function stationModules(year)
+local function stationModules(year, script, params, prefix)
 	local saved = data
 	local ok, result = pcall(function()
-		require("/stations/rail/modular_station/modular_station.script.lua")
+		require(script or "/stations/rail/modular_station/modular_station.script.lua")
 		local fns = data()
-		return fns.createTemplateFn({}, { templateIndex = 0, year = year, tracks = 0, length = 2, trackType = 1, catenary = 1 })
+		return fns.createTemplateFn({}, params
+			or { templateIndex = 0, year = year, tracks = 0, length = 2, trackType = 1, catenary = 1 })
 	end)
 	data = saved
 	if not ok then
@@ -282,7 +335,9 @@ local function stationModules(year)
 		n = n + 1
 		-- A saved station stores { variant, name } with a "::" prefix, which the template's names lack.
 		local name = type(m) == "string" and m or m.name
-		if name:sub(1, 2) ~= "::" then
+		if prefix and name:sub(1, 1) ~= "/" and name:sub(1, 2) ~= "::" then
+			name = prefix .. name
+		elseif name:sub(1, 2) ~= "::" then
 			name = "::" .. name
 		end
 		modules[id] = { name = name, variant = 0 }
@@ -292,9 +347,68 @@ local function stationModules(year)
 	return modules
 end
 
+-- Picks each stop's station and terminal the way the line window does (gui.zip line_util.tl:222-243), falling back
+-- to 0 and 0. Returns a note of what was picked.
+local function assignTerminals(line)
+	local picks = {}
+	local ok, best = pcall(api.engine.system.lineSystem.getBestLineAssignment, -1, line, true)
+	local stops = line.stops
+	for k = 1, #stops do
+		local v = ok and best[k]
+		if v and v.station >= 0 and v.terminal >= 0 then
+			stops[k].station = v.station
+			stops[k].terminal = v.terminal
+		end
+		picks[#picks + 1] = ("%d/%d"):format(stops[k].station, stops[k].terminal)
+	end
+	line.stops = stops
+	return (ok and "" or "no assignment ") .. table.concat(picks, " ")
+end
+
+-- The line's problem code from the line system, NOTHING when it has none.
+local function lineProblem(lineEntity)
+	local ok, problems = pcall(api.engine.system.lineSystem.getProblemLines, api.engine.util.getPlayer())
+	if not ok then
+		return "?"
+	end
+	for _, pair in ipairs(problems) do
+		if pair[1] == lineEntity then
+			for name, code in pairs(api.type["enum"].LineProblem) do
+				if code == pair[2] then
+					return name
+				end
+			end
+			return tostring(pair[2])
+		end
+	end
+	return "NOTHING"
+end
+
+-- The track node within 2 m of (x, y), from the street system's node map (forEachEntityWithComponent can't loop
+-- over BASE_NODE).
+local function edgeMap(streets)
+	local system = api.engine.system.streetSystem
+	return streets and system.getNode2StreetEdgeMap() or system.getNode2TrackEdgeMap()
+end
+
+local function nodeNear(x, y, streets)
+	for n in pairs(edgeMap(streets)) do
+		local p = node(n)
+		if p and math.abs(p.x - x) < 2 and math.abs(p.y - y) < 2 then
+			return n
+		end
+	end
+	return nil
+end
+
+local function trackEdgeCount(n, streets)
+	local list = edgeMap(streets)[n]
+	return list and #list or 0
+end
+
 function scenario.start(name)
 	local stage, frames, stageAt, busy = "menu", 0, 0, false
-	local found = {}
+	local found = { placedAt = {} }
 	local runner = {}
 	say("start " .. name)
 
@@ -351,6 +465,20 @@ function scenario.start(name)
 	end
 
 	local steps = {
+		-- A scripted new game opens with a balance of 0, so the company is funded the way the mod's cash script books
+		-- money (cash.script.lua book()).
+		{ "fund", function(next)
+			local entry = api.type.JournalEntry.new()
+			entry.amount = 20000000
+			entry.time = -1
+			entry.category.type = api.type.JournalEntry.Type.OTHER
+			api.cmd.sendCommand(api.cmd.makeJournalBookAssetCmd(api.engine.util.getPlayer(), entry), function(_res, success)
+				local balance = api.engine.getComponent(api.engine.util.getPlayer(), api.type.ComponentType.ACCOUNT).balance
+				say(("funded=%s balance %s"):format(tostring(success), tostring(balance)))
+				next()
+			end)
+			return "sent"
+		end },
 		{ "station A", function(next)
 			return placeStation(-500, -500, function(e) keep("a", e) next() end)
 		end },
@@ -362,21 +490,68 @@ function scenario.start(name)
 			if not (from and to) then
 				return "skipped, no station ends"
 			end
-			return track(from.n, to.n, function(success)
+			return track(from, to, function(success)
 				say("track A to B built=" .. tostring(success))
 				next()
 			end)
 		end },
-		{ "depot south of A", function(next)
-			return construction(DEPOT, -500, -1100, function(e) keep("depot", e) next() end)
-		end },
-		{ "track depot to A", function(next)
-			local from, to = found.depot and endAlong(found.depot, 1), found.a and endAlong(found.a, -1)
-			if not (from and to) then
-				return "skipped, no depot or station end"
+		-- Track joined to a depot's end kills the game (engine assertion AreAllNodesEmpty, TransportNetworkSystem.cpp:635,
+		-- as the depot is rebuilt). So the spur is laid first and the depot placed with its end on the spur's end, the
+		-- way a player builds one.
+		{ "spur south of A", function(next)
+			local from = found.a and endAlong(found.a, -1)
+			if not from then
+				return "skipped, no station end"
 			end
-			return track(from.n, to.n, function(success)
-				say("track depot to A built=" .. tostring(success))
+			found.spur = { from.x, from.y - 440 }
+			return track(from, found.spur, function(success)
+				say("spur south of A built=" .. tostring(success))
+				next()
+			end)
+		end },
+		{ "depot on the spur", function(next)
+			if not found.spur then
+				return "skipped, no spur"
+			end
+			-- A rail depot placed at (x, y) facing north has its track end at (x + 6, y + 50). Placing it on the spur's end
+			-- leaves two unjoined nodes, so it stops 50 m short, owned by the player, and the next step joins the gap.
+			-- Every construction that survived a track join was made by replace (the stations). A depot built straight from
+			-- constructionsToAdd kills the game when track joins it, owned or not. So the depot is replaced by itself first.
+			return construction(DEPOT, found.spur[1] - 6, found.spur[2] - 100, function(placeholder)
+				if not placeholder then
+					keep("depot", nil)
+					next()
+					return
+				end
+				local params = { seed = 1, year = api.engine.util.getYear() }
+				local proposal = api.engine.util.proposal.createProposalReplaceConstruction(placeholder, params, DEPOT)
+				send(proposal, function(_res, success, entities)
+					local depot
+					for _, pair in pairs(entities or {}) do
+						local e = type(pair) == "table" and pair[1] or pair
+						local okC, c = pcall(function()
+							return type(e) == "number" and api.engine.getComponent(e, api.type.ComponentType.CONSTRUCTION)
+						end)
+						if okC and c and tostring(c.fileName) == DEPOT and depot == nil then
+							depot = e
+						end
+					end
+					say(("depot replaced=%s"):format(tostring(success)))
+					keep("depot", success and depot or nil)
+					next()
+				end, false)
+			end)
+		end },
+		{ "track spur to depot", function(next)
+			local to = found.depot and endAlong(found.depot, 1)
+			local from = found.spur and nodeNear(found.spur[1], found.spur[2])
+			if not (from and to) then
+				return ("skipped, spur node %s depot end %s"):format(tostring(from), tostring(to and to.n))
+			end
+			return track(from, to, function(success)
+				-- Joined means one node at the depot end carrying both the gap track and the depot track.
+				say(("track spur to depot built=%s, depot end node %d has %d track edges"):format(tostring(success), to.n,
+					trackEdgeCount(to.n)))
 				next()
 			end)
 		end },
@@ -396,9 +571,12 @@ function scenario.start(name)
 				stops[#stops + 1] = stop
 			end
 			line.stops = stops
+			say("line terminals " .. assignTerminals(line))
 			api.cmd.sendCommand(api.cmd.makeLineCreateCmd("Scenario line", api.type.Vec3f.new(1, 0.5, 0),
-				api.engine.util.getPlayer(), line), function(_res, success, entities)
-				found.line = entities and entities[1] and entities[1][1]
+				api.engine.util.getPlayer(), line), function(res, success)
+				-- The new line is the command's resultEntity. The first changed entity is something else.
+				found.line = success and res.resultEntity or nil
+				say("line problem " .. (found.line and lineProblem(found.line) or "no line"))
 				say(("line built=%s entity=%s"):format(tostring(success), tostring(found.line)))
 				next()
 			end)
@@ -415,12 +593,33 @@ function scenario.start(name)
 			if parts == nil then
 				return ("skipped, no rail models unit=%s loco=%s car=%s"):format(tostring(unit), tostring(loco), tostring(car))
 			end
+			-- Filled in the way the vehicle store and its buy step do (gui.zip vehicle_store_window.tl:3966-3970,
+			-- vehicle_react_util.tl:330-340).
+			local now = api.engine.getComponent(api.engine.util.getWorld(), api.type.ComponentType.GAME_TIME).gameTime
+			local price = 0
+			for i, part in ipairs(parts) do
+				part.purchaseTime = math.max(1, math.floor(now))
+				local autoLoad = {}
+				for k = 1, #part.part.compartment2loadConfig do
+					autoLoad[k] = true
+				end
+				part.autoLoadConfig = autoLoad
+				parts[i] = part
+				local cost = api.res.modelRep.get(part.part.modelId).metadata.cost
+				price = price + (cost and cost.price or 0)
+			end
 			local cfg = api.type.TransportVehicleConfig.new()
 			cfg.vehicles = parts
 			cfg.vehicleGroups = { #parts }
+			cfg.muFileNames = {}
+			local okMoney, money = pcall(function()
+				return api.engine.getComponent(api.engine.util.getPlayer(), api.type.ComponentType.ACCOUNT).balance
+			end)
+			say(("train price %.0f balance %s"):format(price, okMoney and tostring(money) or "?"))
 			api.cmd.sendCommand(api.cmd.makeVehicleBuyCmd(api.engine.util.getPlayer(), depot, cfg), function(res, success)
 				found.train = success and res.resultVehicleEntity or nil
-				say(("train bought=%s entity=%s parts=%d"):format(tostring(success), tostring(found.train), #parts))
+				say(("train bought=%s entity=%s parts=%d depot=%s"):format(tostring(success), tostring(found.train), #parts,
+					tostring(depot)))
 				if found.train then
 					api.cmd.sendCommand(api.cmd.makeVehicleSetLineCmd(found.train, found.line, 0), function(_r, ok)
 						say("train set on line=" .. tostring(ok))
@@ -439,6 +638,226 @@ function scenario.start(name)
 			return "checked"
 		end },
 	}
+	-- Road: two bus terminals, a road depot, all joined by streets at a junction X, a line between the terminals and a
+	-- bus on it. Road depots join (road1). Street stops don't script: an edge object in a street proposal builds
+	-- nothing (road2-6) and the stop's .con alone is "Empty Construction" (road7). So the stops are modular terminals,
+	-- built as a road depot replaced by the terminal, the way the rail station builds.
+	local ROAD_DEPOT = "::/depots/road/road_depot/road_depot.con"
+	local TERMINAL = "::/stations/street/modular_street_station/modular_terminal.con"
+	local function terminal(key, x, y)
+		return function(next)
+			return construction(ROAD_DEPOT, x, y, function(placeholder)
+				if not placeholder then
+					keep(key, nil)
+					next()
+					return
+				end
+				local year = api.engine.util.getYear()
+				local params = { templateIndex = 0, platforms = 1, specialization = 1, year = year, seed = 1 }
+				params.modules = stationModules(year, "/stations/street/modular_street_station/modular_terminal.script.lua",
+					params, "::/stations/street/modular_street_station/")
+				local proposal = api.engine.util.proposal.createProposalReplaceConstruction(placeholder, params, TERMINAL)
+				send(proposal, function(_res, success, entities)
+					local station
+					for _, pair in pairs(entities or {}) do
+						local e = type(pair) == "table" and pair[1] or pair
+						local okC, c = pcall(function()
+							return type(e) == "number" and api.engine.getComponent(e, api.type.ComponentType.CONSTRUCTION)
+						end)
+						if okC and c and tostring(c.fileName) == TERMINAL and station == nil then
+							station = e
+						end
+					end
+					found[key] = success and station or nil
+					if found[key] then
+						found.placedAt[found[key]] = { x, y }
+					end
+					local list = {}
+					for _, q in ipairs(found[key] and trackEnds(found[key], true) or {}) do
+						list[#list + 1] = ("%d@%.1f,%.1f"):format(q.n, q.x, q.y)
+					end
+					say(("%s terminal=%s street ends [%s]"):format(key, tostring(found[key]), table.concat(list, " ")))
+					next()
+				end, false)
+			end, nil, nil, true)
+		end
+	end
+	-- A construction's real street entrance: of the nodes free within its own frozen edges, the one farthest from where
+	-- it was placed. A nearer one is inside the building, and a street joined there kills the game (AreAllNodesEmpty,
+	-- road8, and probably the rail depot crashes too).
+	local function streetEndNear(entity, _x, _y)
+		local at = entity and found.placedAt and found.placedAt[entity]
+		local best
+		for _, q in ipairs(entity and trackEnds(entity, true) or {}) do
+			q.d = at and ((q.x - at[1]) ^ 2 + (q.y - at[2]) ^ 2) or 0
+			if best == nil or q.d > best.d then
+				best = q
+			end
+		end
+		return best
+	end
+	-- Terminal and depot entrances face south (-y), so the junction sits south of them and every street leaves an
+	-- entrance the way it faces. With X to the north, the street from A swung back through the terminal (NO_PATH, road12).
+	local X = { 0, -300 }
+	local DEPOT_AT = { -300, -100 }
+	local roadSteps = {
+		steps[1],
+		{ "terminal A", terminal("stopA", 0, 200) },
+		{ "terminal B", terminal("stopB", 400, 200) },
+		{ "street A to X", function(next)
+			local from = streetEndNear(found.stopA, X[1], X[2])
+			if not from then
+				return "skipped, no terminal A end"
+			end
+			return track(from, X, function(success, entities)
+				say(("street A to X built=%s entities=%d"):format(tostring(success), #(entities or {})))
+				next()
+			end, true)
+		end },
+		{ "street X to B", function(next)
+			local from, to = nodeNear(X[1], X[2], true), streetEndNear(found.stopB, X[1], X[2])
+			if not (from and to) then
+				return ("skipped, X %s B end %s"):format(tostring(from), tostring(to and to.n))
+			end
+			return track(from, to, function(success)
+				say("street X to B built=" .. tostring(success))
+				next()
+			end, true)
+		end },
+		{ "road depot", function(next)
+			-- A road depot at (x, y) has its street ends at (x, y - 35) and (x, y - 20).
+			found.street = X
+			return construction(ROAD_DEPOT, DEPOT_AT[1], DEPOT_AT[2], function(e)
+				found.rdepot = e
+				if e then
+					found.placedAt[e] = DEPOT_AT
+				end
+				local ends = e and trackEnds(e, true) or {}
+				local list = {}
+				for _, q in ipairs(ends) do
+					list[#list + 1] = ("%d@%.1f,%.1f dir %.1f,%.1f"):format(q.n, q.x, q.y, q.dx, q.dy)
+				end
+				say(("road depot entity=%s street ends [%s]"):format(tostring(e), table.concat(list, " ")))
+				next()
+			end, nil, nil, true)
+		end },
+		{ "street to depot", function(next)
+			local from = nodeNear(found.street[1], found.street[2], true)
+			local to = streetEndNear(found.rdepot, found.street[1], found.street[2])
+			if not (from and to) then
+				return ("skipped, street node %s depot end %s"):format(tostring(from), tostring(to and to.n))
+			end
+			return track(from, to, function(success)
+				say(("street to depot built=%s, depot end node %d has %d street edges"):format(tostring(success), to.n,
+					trackEdgeCount(to.n, true)))
+				next()
+			end, true)
+		end },
+		{ "bus line", function(next)
+			-- Edges on a bus path between two entrances, 0 when no path.
+			local function busPath(a, b)
+				if not (a and b) then
+					return "?"
+				end
+				local ok, path = pcall(api.engine.util.pathfinding.findPathNodeToNode, { a.n }, { b.n },
+					{ api.type["enum"].TransportMode.BUS })
+				if ok then
+					return tostring(#path)
+				end
+				local fields = {}
+				if type(path) == "table" then
+					for k, v in pairs(path) do
+						fields[#fields + 1] = tostring(k) .. "=" .. tostring(v)
+					end
+				end
+				return "failed {" .. (type(path) == "table" and table.concat(fields, ", ") or tostring(path)) .. "}"
+			end
+			local enum = api.type["enum"].LineProblem
+			say(("LineProblem NOTHING=%s ZERO_OR_ONE=%s DOUBLE=%s INCOMPATIBLE=%s NO_PATH=%s BAD_ALT=%s"):format(
+				tostring(enum.NOTHING), tostring(enum.ZERO_OR_ONE_STATION), tostring(enum.DOUBLE_STATIONS),
+				tostring(enum.INCOMPATIBLE_STATIONS), tostring(enum.NO_PATH), tostring(enum.BAD_ALTERNATIVE_TERMINAL)))
+			local a, b = streetEndNear(found.stopA), streetEndNear(found.stopB)
+			say(("bus path A to B %s, depot to A %s"):format(busPath(a, b), busPath(streetEndNear(found.rdepot), a)))
+			local stations = {}
+			api.engine.forEachEntityWithComponent(function(e)
+				stations[#stations + 1] = e
+			end, api.type.ComponentType.STATION)
+			say(("stations found %d [%s]"):format(#stations, table.concat(stations, ",")))
+			if #stations < 2 then
+				return "skipped, fewer than 2 stations"
+			end
+			local line = api.type.Line.new()
+			local stops = {}
+			for i = 1, 2 do
+				local stop = api.type.Line.Stop.new()
+				stop.stationGroup = api.engine.system.stationGroupSystem.getStationGroup(stations[i])
+				stop.station = 0
+				stop.terminal = 0
+				stops[#stops + 1] = stop
+			end
+			line.stops = stops
+			say("line terminals " .. assignTerminals(line))
+			api.cmd.sendCommand(api.cmd.makeLineCreateCmd("Scenario bus", api.type.Vec3f.new(0.2, 0.6, 1),
+				api.engine.util.getPlayer(), line), function(res, success)
+				-- The new line is the command's resultEntity. The first changed entity is something else.
+				found.line = success and res.resultEntity or nil
+				say("line problem " .. (found.line and lineProblem(found.line) or "no line"))
+				say(("bus line built=%s entity=%s"):format(tostring(success), tostring(found.line)))
+				next()
+			end)
+			return "sent"
+		end },
+		{ "bus", function(next)
+			local depotComp = found.rdepot and api.engine.getComponent(found.rdepot, api.type.ComponentType.CONSTRUCTION)
+			local depot = depotComp and depotComp.depots[1]
+			local model = busModel(api.engine.util.getYear())
+			if not (depot and found.line and model) then
+				return ("skipped, depot %s line %s bus model %s"):format(tostring(depot), tostring(found.line), tostring(model))
+			end
+			local part = makePart(model)
+			local now = api.engine.getComponent(api.engine.util.getWorld(), api.type.ComponentType.GAME_TIME).gameTime
+			part.purchaseTime = math.max(1, math.floor(now))
+			local autoLoad = {}
+			for k = 1, #part.part.compartment2loadConfig do
+				autoLoad[k] = true
+			end
+			part.autoLoadConfig = autoLoad
+			local cfg = api.type.TransportVehicleConfig.new()
+			cfg.vehicles = { part }
+			cfg.vehicleGroups = { 1 }
+			cfg.muFileNames = {}
+			api.cmd.sendCommand(api.cmd.makeVehicleBuyCmd(api.engine.util.getPlayer(), depot, cfg), function(res, success)
+				found.train = success and res.resultVehicleEntity or nil
+				local okName, modelName = pcall(api.res.modelRep.getName, model)
+				local lineComp = api.engine.getComponent(found.line, api.type.ComponentType.LINE)
+				say(("bus bought=%s entity=%s model=%d %s line stops=%s"):format(tostring(success), tostring(found.train),
+					model, okName and tostring(modelName) or "?", lineComp and tostring(#lineComp.stops) or "no LINE"))
+				if found.train then
+					api.cmd.sendCommand(api.cmd.makeVehicleSetLineCmd(found.train, found.line, 0), function(_r, ok)
+						say("bus set on line=" .. tostring(ok))
+						next()
+					end)
+				else
+					next()
+				end
+			end)
+			return "sent"
+		end },
+		{ "bus set line again", function(next)
+			if not (found.train and found.line) then
+				return "skipped, no bus or line"
+			end
+			api.cmd.sendCommand(api.cmd.makeVehicleSetLineCmd(found.train, found.line, 0), function(_r, ok)
+				say("bus set on line, one step later=" .. tostring(ok))
+				next()
+			end)
+			return "sent"
+		end },
+		steps[#steps],
+	}
+	if name:match("^road") then
+		steps = roadSteps
+	end
 	local step = 0
 
 	local function setStage(s)
@@ -473,6 +892,8 @@ function scenario.start(name)
 			local ok, err = pcall(function()
 				local params = api.type.StartGameParams.new()
 				params.seed = "speedmatters"
+				-- With no date the game starts in 1990. The year-only Date.new crashes game entry (year out of 1400..9999).
+				params.startDate = api.type.Date.new(1900, 1, 1)
 				params.generateTowns = false
 				params.generateIndustries = false
 				params.generateAssets = false

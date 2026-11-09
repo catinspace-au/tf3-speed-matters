@@ -217,7 +217,7 @@ def main() -> int:
     )
     parser.add_argument("months", type=int, help="game months per run")
     parser.add_argument(
-        "--arms", default="mod", help="comma list of mod,base,speed,probe (default mod)"
+        "--arms", default="mod", help="comma list of mod,base,nolevel,speed,probe (default mod)"
     )
     parser.add_argument("--reps", type=int, default=1, help="runs per arm (default 1)")
     parser.add_argument(
@@ -228,7 +228,7 @@ def main() -> int:
     args = parser.parse_args()
 
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
-    known = ("mod", "base", "speed", "probe")
+    known = ("mod", "base", "nolevel", "speed", "probe")
     known += ("fleetold", "fleetnew", "basefleetold", "basefleetnew")
     unknown = [a for a in arms if a not in known]
     if unknown or args.months < 1 or args.reps < 1:

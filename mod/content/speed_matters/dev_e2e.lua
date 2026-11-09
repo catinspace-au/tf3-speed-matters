@@ -34,6 +34,8 @@ local IDLE_WAIT_S = 90
 -- both arms, so idle cash on the booked balance does not swamp the flows. The unit tests own erosion.
 local ARMS = {
 	mod = { "inflation.erosion" },
+	-- The mod with cargo pay by shelf life off, the A/B for that one feature.
+	nolevel = { "inflation.erosion", "delivery.cargo.payLevel" },
 	speed = { "inflation.erosion" },
 	-- Every default on, erosion and loan rates included: takes loans and logs offers and loans each month.
 	probe = {},
@@ -41,11 +43,11 @@ local ARMS = {
 	-- sale that carries what it carried, fleetold keeps the old fleet. Base twins switch the mod off.
 	fleetold = { "inflation.erosion" },
 	fleetnew = { "inflation.erosion" },
-	basefleetold = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.loans",
+	basefleetold = { "delivery.strength", "delivery.cargo.payLevel", "town.enabled", "inflation.erosion", "inflation.loans",
 		"inflation.flattenInfrastructureIndex", "inflation.removeRankCut", "vehicleCosts" },
-	basefleetnew = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.loans",
+	basefleetnew = { "delivery.strength", "delivery.cargo.payLevel", "town.enabled", "inflation.erosion", "inflation.loans",
 		"inflation.flattenInfrastructureIndex", "inflation.removeRankCut", "vehicleCosts" },
-	base = { "delivery.strength", "town.enabled", "inflation.erosion", "inflation.loans",
+	base = { "delivery.strength", "delivery.cargo.payLevel", "town.enabled", "inflation.erosion", "inflation.loans",
 		"inflation.flattenInfrastructureIndex", "inflation.removeRankCut", "vehicleCosts" },
 }
 
