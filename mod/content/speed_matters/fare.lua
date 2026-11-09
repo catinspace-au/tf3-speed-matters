@@ -37,6 +37,16 @@ function fare.cargo(item, cfg, base)
 		(item.stops or 0) + (cfg.cargo.endStops or 0))
 end
 
+-- A cargo's pay over the base game's, from its shelf life: (shelf life / pivot) ^ -power, held between floor and cap.
+-- The base game pays every cargo the same per metre, so this is what pays perishables more than ore.
+function fare.payLevel(toleranceSeconds, cfg)
+	if not (cfg and cfg.enabled ~= false and type(toleranceSeconds) == "number" and toleranceSeconds > 0) then
+		return 1
+	end
+	local level = (toleranceSeconds / cfg.pivotSeconds) ^ -cfg.power
+	return math.max(cfg.floor, math.min(cfg.cap, level))
+end
+
 -- Stops passed riding from line stop `from` to `to` (0-based) on a line of `count` stops, wrapping past the end.
 function fare.stopsPassed(from, to, count)
 	if not (from and to and count and count > 0) then

@@ -480,6 +480,7 @@ local function priceItem(id, p, c)
 			item.legs = okLegs and trip or nil
 		end
 		local m, r = fare.cargo(item, c.delivery, c.vehicleCosts.base)
+		local level = fare.payLevel(tolerance, c.delivery.cargo.payLevel)
 		local delivered, townNote = nil, ""
 		if c.town.enabled and r ~= nil then
 			local town = townOf(p.stockListEntity)
@@ -496,9 +497,9 @@ local function priceItem(id, p, c)
 		for k = 1, legs ~= nil and #legs or 0 do
 			carriers[k] = carrierName(legs[k].carrier) or "?"
 		end
-		return m, ("cargo elapsed=%.0fs ref=%.0fkm/h r=%.3f m=%.3f%s%s legs=%s vehicle=%s event=%s"):format(
-			item.elapsedSeconds, item.referenceTopSpeed * 3.6, r or 0, m, townNote, leg, table.concat(carriers, ">"),
-			tostring(vehicle), tostring(p.vehicleEntity)), delivered, vehicle
+		return m * level, ("cargo elapsed=%.0fs ref=%.0fkm/h r=%.3f m=%.3f level=%.3f%s%s legs=%s vehicle=%s event=%s"):format(
+			item.elapsedSeconds, item.referenceTopSpeed * 3.6, r or 0, m, level, townNote, leg, table.concat(carriers, ">"),
+			tostring(vehicle), tostring(p.vehicleEntity)), delivered, vehicle, level
 	end
 	local vehicleSpeed, carrier, priceFactor = vehicleOf(p.vehicleEntity)
 	if carrier == nil then
@@ -599,16 +600,18 @@ local function handleEvent(_userParams, state, _src, id, name, param)
 	local multipliers, deliveries, credits = {}, {}, {}
 	local world = c.display.enabled and tostring(api.engine.util.getWorld()) or nil
 	for i = 1, #param do
-		local ok, m, note, delivered, vehicle = pcall(priceItem, id, param[i], c)
+		local ok, m, note, delivered, vehicle, level = pcall(priceItem, id, param[i], c)
 		if ok then
 			multipliers[i] = m
 			deliveries[#deliveries + 1] = delivered
-			if world ~= nil and m ~= 1 then
+			-- The cards show the speed bonus or late penalty on the re-levelled fare, not the level itself.
+			level = level or 1
+			if world ~= nil and m ~= level then
 				local keys = { world, tostring(param[i].lineEntity) }
 				if vehicle ~= nil and vehicle >= 0 then
 					keys[#keys + 1] = tostring(vehicle)
 				end
-				credits[#credits + 1] = { keys = keys, extra = param[i].basePrice * (m - 1) }
+				credits[#credits + 1] = { keys = keys, extra = param[i].basePrice * (m - level) }
 			end
 			priced = priced + 1
 			-- Transfer legs, into a warehouse or with no stock list, and cargo that rode more than one vehicle, get their own

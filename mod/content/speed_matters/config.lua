@@ -28,6 +28,10 @@ return {
 			-- Expected time never runs past the cargo's shelf life (timeToDeliverInSeconds) times this, so a slow carrier
 			-- loses perishables over a long haul. 0 turns the cap off.
 			shelfLifeCap = 1,
+			-- Pay by shelf life: a cargo lasting pivotSeconds gets the base pay, shorter-lived more. Power 0.43 pays meat
+			-- (900 s) twice iron ore (4500 s). The 2250 s pivot keeps coal and logs at 0.88, the mean over the base cargos
+			-- at 1.05. Starting guess, tools/pay_levels.lua prints the levels.
+			payLevel = { enabled = true, pivotSeconds = 2250, power = 0.43, floor = 0.5, cap = 1.5 },
 			-- Income per metre, to back the paid distance out of the fare. The base game's constantFn gives
 			-- 4 + (3.2 - 4) * 0.25 for every base cargo (economy/cargotype.script.lua).
 			incomePerMetre = 3.8,

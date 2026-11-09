@@ -41,6 +41,50 @@ describe("cargo fare", function()
 	end)
 end)
 
+describe("cargo pay level", function()
+	local function level(seconds, over)
+		local cfg = {}
+		for k, v in pairs(d.cargo.payLevel) do
+			cfg[k] = v
+		end
+		for k, v in pairs(over or {}) do
+			cfg[k] = v
+		end
+		return fare.payLevel(seconds, cfg)
+	end
+
+	it("is the base pay at the pivot shelf life", function()
+		assert.are.near(1, level(d.cargo.payLevel.pivotSeconds), 1e-12)
+	end)
+
+	it("pays short-lived cargo more and long-lived less, with no steps", function()
+		local last = math.huge
+		for seconds = 600, 6000, 25 do
+			local l = level(seconds)
+			assert.is_true(l <= last, tostring(seconds))
+			last = l
+		end
+		assert.is_true(level(900) > 1 and level(4500) < 1)
+	end)
+
+	it("spreads meat and iron ore by the configured power", function()
+		assert.are.near(5 ^ 0.43, level(900, { power = 0.43, floor = 0, cap = 10 }) / level(4500, { power = 0.43, floor = 0, cap = 10 }), 1e-9)
+	end)
+
+	for _, case in ipairs({
+		{ "holds at the floor", 1e6, { floor = 0.6 }, 0.6 },
+		{ "holds at the cap", 1, { cap = 1.4 }, 1.4 },
+		{ "is the base pay when switched off", 900, { enabled = false }, 1 },
+		{ "is the base pay at power 0", 900, { power = 0 }, 1 },
+		{ "is the base pay with no shelf life", nil, nil, 1 },
+		{ "is the base pay for a zero shelf life", 0, nil, 1 },
+	}) do
+		it(case[1], function()
+			assert.are.near(case[4], level(case[2], case[3]), 1e-12)
+		end)
+	end
+end)
+
 describe("passenger fare", function()
 	local function bus(vehicleKmh, refKmh)
 		return { carrier = "ROAD", vehicleTopSpeed = vehicleKmh / 3.6, referenceTopSpeed = refKmh / 3.6 }

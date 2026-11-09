@@ -23,6 +23,14 @@ local blocks = {
 		{ path = "delivery.realism", name = "crow-flies over route length", scale = { 0.6, 0.8, 1, 1.2 } },
 	} },
 	{ "Cargo", {
+		{ key = "delivery.cargo.payLevel", name = "pay perishables more than bulk",
+			tooltip = "Cargo that spoils fast pays more per km, long-lasting bulk less. Normal pays meat twice iron ore.",
+			choices = {
+				{ "Base game", { ["delivery.cargo.payLevel.enabled"] = false } },
+				{ "Gentle", { ["delivery.cargo.payLevel.enabled"] = true, ["delivery.cargo.payLevel.power"] = 0.2 } },
+				{ "Normal", { ["delivery.cargo.payLevel.enabled"] = true, ["delivery.cargo.payLevel.power"] = 0.43 } },
+				{ "Strong", { ["delivery.cargo.payLevel.enabled"] = true, ["delivery.cargo.payLevel.power"] = 0.7 } },
+			} },
 		{ path = "delivery.cargo.cap", name = "most an early delivery earns",
 			choices = { { "1.1", 1.1 }, { "1.25", 1.25 }, { "1.5", 1.5 }, { "2", 2 }, { "3", 3 } } },
 		{ path = "delivery.cargo.floor", name = "least a late delivery earns",

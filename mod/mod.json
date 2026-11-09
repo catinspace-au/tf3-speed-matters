@@ -39,6 +39,22 @@
         {
             "defaultIndex": 2,
             "group": "Cargo",
+            "key": "delivery.cargo.payLevel",
+            "name": "Cargo: pay perishables more than bulk",
+            "tooltip": "Cargo that spoils fast pays more per km, long-lasting bulk less. Normal pays meat twice iron ore.",
+            "uiType": "ComboBox",
+            "values": [
+                "Base game",
+                "Gentle",
+                "Normal",
+                "Strong"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "defaultIndex": 2,
+            "group": "Cargo",
             "key": "delivery.cargo.cap",
             "name": "Cargo: most an early delivery earns",
             "tooltip": "",

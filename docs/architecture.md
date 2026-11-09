@@ -120,6 +120,30 @@ Books, worked through at the shipped defaults (cap 1.5, floor 0.25, $s_e$ 0.5):
 
 `tests/unit/curve_spec.lua` holds it to these numbers, the bounds, and no kink.
 
+## Pay by shelf life
+
+The base game pays every cargo the same per metre. Meat and iron ore earn alike. So the mod scales each cargo's pay by its shelf life $T$ (`timeToDeliverInSeconds`), smooth, no groups to fall between:
+
+$$
+L(T) = \text{clamp}\left( (T / T_p)^{-p}, \; 0.5, \; 1.5 \right)
+$$
+
+$T_p$ is the pivot, the shelf life that earns the base pay, 2250 s as shipped. $p$ is 0.43, which pays meat (900 s) twice iron ore (4500 s), the spread the Cargo Freshness mod uses. A modded cargo declares its own shelf life, so it's covered with no table. The fare is $L$ times the delivery-time multiplier. The cards show the speed bonus on the re-levelled fare, $L(m - 1)$, not $L$ itself.
+
+The pivot is the balance dial. Raw chains carry the early game, so the pivot sits where they lose little. From `tools/pay_levels.lua`:
+
+| Shelf life | Cargo | Pivot 1800 | Pivot 2250 |
+|---|---|---|---|
+| 900 s | meat | 1.35 | 1.48 |
+| 1125 s | vegetables, fish, beverages | 1.22 | 1.35 |
+| 1800 s | books, paper, furniture, tinned food | 1.00 | 1.10 |
+| 2250 s | cement, glass, fuel, machines, tools | 0.91 | 1.00 |
+| 3000 s | bricks, coal, logs, planks, crude oil | 0.80 | 0.88 |
+| 4500 s | iron ore, sand, steel, stone | 0.67 | 0.74 |
+| | mean over the 36 base cargos | 0.95 | 1.05 |
+
+At 1800 coal and logs lose a fifth of their pay. At 2250 they lose an eighth and the average cargo earns a little more. The option "Cargo: pay perishables more than bulk" sets $p$: Base game, Gentle 0.2, Normal 0.43, Strong 0.7.
+
 ## Expected time
 
 $$
