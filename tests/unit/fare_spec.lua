@@ -60,11 +60,12 @@ describe("cargo pay level", function()
 	it("pays short-lived cargo more and long-lived less, with no steps", function()
 		local last = math.huge
 		for seconds = 600, 6000, 25 do
-			local l = level(seconds)
+			local l = level(seconds, { floor = 0.5 })
 			assert.is_true(l <= last, tostring(seconds))
 			last = l
 		end
-		assert.is_true(level(900) > 1 and level(4500) < 1)
+		assert.is_true(level(900) > 1 and level(4500, { floor = 0.5 }) < 1)
+		assert.are.equal(1, level(4500))
 	end)
 
 	it("spreads meat and iron ore by the configured power", function()
@@ -81,6 +82,21 @@ describe("cargo pay level", function()
 	}) do
 		it(case[1], function()
 			assert.are.near(case[4], level(case[2], case[3]), 1e-12)
+		end)
+	end
+
+	local follow = { followDifficulty = true, floor = 1, floorByDifficulty = { 1, 1, 1, 0.85, 0.5 } }
+	for _, case in ipairs({
+		{ "Easy never cuts", follow, 1, 1 },
+		{ "Normal never cuts", follow, 3, 1 },
+		{ "Hard cuts to 0.85", follow, 4, 0.85 },
+		{ "Very Hard pays the full spread", follow, 5, 0.5 },
+		{ "an unknown setting falls back to the floor", follow, 9, 1 },
+		{ "an unread setting falls back to the floor", follow, nil, 1 },
+		{ "a manual floor ignores difficulty", { followDifficulty = false, floor = 0.85, floorByDifficulty = follow.floorByDifficulty }, 5, 0.85 },
+	}) do
+		it("floor: " .. case[1], function()
+			assert.are.equal(case[4], fare.payLevelFloor(case[2], case[3]))
 		end)
 	end
 end)

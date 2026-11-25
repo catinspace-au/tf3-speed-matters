@@ -130,19 +130,20 @@ $$
 
 $T_p$ is the pivot, the shelf life that earns the base pay, 2250 s as shipped. $p$ is 0.43, which pays meat (900 s) twice iron ore (4500 s), the spread the Cargo Freshness mod uses. A modded cargo declares its own shelf life, so it's covered with no table. The fare is $L$ times the delivery-time multiplier. The cards show the speed bonus on the re-levelled fare, $L(m - 1)$, not $L$ itself.
 
-The pivot is the balance dial. Raw chains carry the early game, so the pivot sits where they lose little. From `tools/pay_levels.lua`:
+The floor is the balance dial, and it follows the game's difficulty. Base game bulk lines run on about 11% margin, so the full spread at 2250 cut a 12-month TestMod2 run's cash by 10% and turned a logs line from +95.6K to -0.5K. The base game's difficulty scales costs and never income, so the floor comes from its vehicle purchase cost setting. Easy and Normal never pay below base, Hard cuts bulk to 0.85, Very Hard pays the full spread. From `tools/pay_levels.lua`:
 
-| Shelf life | Cargo | Pivot 1800 | Pivot 2250 |
-|---|---|---|---|
-| 900 s | meat | 1.35 | 1.48 |
-| 1125 s | vegetables, fish, beverages | 1.22 | 1.35 |
-| 1800 s | books, paper, furniture, tinned food | 1.00 | 1.10 |
-| 2250 s | cement, glass, fuel, machines, tools | 0.91 | 1.00 |
-| 3000 s | bricks, coal, logs, planks, crude oil | 0.80 | 0.88 |
-| 4500 s | iron ore, sand, steel, stone | 0.67 | 0.74 |
-| | mean over the 36 base cargos | 0.95 | 1.05 |
+| Shelf life | Cargo | Easy, Normal | Hard | Very Hard |
+|---|---|---|---|---|
+| 900 s | meat | 1.48 | 1.48 | 1.48 |
+| 1125 s | vegetables, fish, beverages | 1.35 | 1.35 | 1.35 |
+| 1800 s | books, paper, furniture, tinned food | 1.10 | 1.10 | 1.10 |
+| 2250 s | cement, glass, fuel, machines, tools | 1.00 | 1.00 | 1.00 |
+| 3000 s | bricks, coal, logs, planks, crude oil | 1.00 | 0.88 | 0.88 |
+| 4500 s | iron ore, sand, steel, stone | 1.00 | 0.85 | 0.74 |
 
-At 1800 coal and logs lose a fifth of their pay. At 2250 they lose an eighth and the average cargo earns a little more. The option "Cargo: pay perishables more than bulk" sets $p$: Base game, Gentle 0.2, Normal 0.43, Strong 0.7.
+"Cargo: pay perishables more than bulk" sets $p$: Base game, Gentle 0.2, Normal 0.43, Strong 0.7. "Cargo: least bulk cargo earns" defaults to Follow difficulty, or pins the floor at base pay, 0.85 or the full spread. A Custom game goes by its vehicle purchase cost slider, and the 75% step counts as Normal.
+
+On TestMod2 at Normal, 12 months, the floor of 1 earned 1,684,326 against 1,646,018 with the pay level off, 2.3% more. Bulk paid at 1.00 and vegetables at 1.35, and no line lost money it made without the pay level.
 
 ## Expected time
 

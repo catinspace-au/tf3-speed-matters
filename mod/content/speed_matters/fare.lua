@@ -47,6 +47,14 @@ function fare.payLevel(toleranceSeconds, cfg)
 	return math.max(cfg.floor, math.min(cfg.cap, level))
 end
 
+-- The pay level floor for the base game's vehicle purchase cost setting, its index counting from 1 at 50%.
+function fare.payLevelFloor(cfg, costScaleIndex)
+	if cfg.followDifficulty and cfg.floorByDifficulty then
+		return cfg.floorByDifficulty[costScaleIndex] or cfg.floor
+	end
+	return cfg.floor
+end
+
 -- Stops passed riding from line stop `from` to `to` (0-based) on a line of `count` stops, wrapping past the end.
 function fare.stopsPassed(from, to, count)
 	if not (from and to and count and count > 0) then

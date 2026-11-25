@@ -53,6 +53,22 @@
             "yearTo": 0
         },
         {
+            "defaultIndex": 0,
+            "group": "Cargo",
+            "key": "delivery.cargo.payLevel.floor",
+            "name": "Cargo: least bulk cargo earns",
+            "tooltip": "Follow difficulty: Easy and Normal never pay bulk below base, Hard cuts it to 0.85x, Very Hard up to 0.74x.",
+            "uiType": "ComboBox",
+            "values": [
+                "Follow difficulty",
+                "Base pay",
+                "0.85x",
+                "Full spread"
+            ],
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
             "defaultIndex": 2,
             "group": "Cargo",
             "key": "delivery.cargo.cap",

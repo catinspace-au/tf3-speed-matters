@@ -20,16 +20,18 @@ local function writeSettings(allModParams)
 	local base = allModParams and allModParams[""] or {}
 	cfg.cargoIncomeFactor = config.difficultyIncomeScale[base["advancedOptions.cargoIncome"] or 3] or 1
 	cfg.passengerIncomeFactor = config.difficultyIncomeScale[base["advancedOptions.passengerIncome"] or 3] or 1
+	local payLevel = cfg.delivery.cargo.payLevel
+	payLevel.floor = load("fare").payLevelFloor(payLevel, base["advancedOptions.vehiclePurchaseCostScale"] or 3)
 	local res = api.res.genericRep.get(api.res.genericRep.find(MOD_ID .. "::/speed_matters/settings.res"))
 	res:setData(cfg)
 	local erosion = cfg.inflation.erosion
 	say(("settings written: delivery.strength=%s town.enabled=%s inflation.erosion=%s/%s"
 		.. " inflation.flattenInfrastructureIndex=%s inflation.removeRankCut=%s vehicleCosts=%s/%s"
-		.. " cargoIncomeFactor=%s passengerIncomeFactor=%s"):format(
+		.. " cargoIncomeFactor=%s passengerIncomeFactor=%s payLevel.floor=%s"):format(
 		tostring(cfg.delivery.strength), tostring(cfg.town.enabled), tostring(erosion.enabled), tostring(erosion.mode),
 		tostring(cfg.inflation.flattenInfrastructureIndex), tostring(cfg.inflation.removeRankCut),
 		tostring(cfg.vehicleCosts.enabled), tostring(cfg.vehicleCosts.authoredScaleWeight),
-		tostring(cfg.cargoIncomeFactor), tostring(cfg.passengerIncomeFactor)))
+		tostring(cfg.cargoIncomeFactor), tostring(cfg.passengerIncomeFactor), tostring(payLevel.floor)))
 	return cfg
 end
 
