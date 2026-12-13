@@ -1,9 +1,10 @@
-"""Render the mod's preview image in the frame both catinspace TF3 mods share.
+"""Render the mod's preview image, the cat badge bottom right.
 
-The frame is fixed: a night-blue background with faint orbits and stars, an orange
-accent bar, the mod's name and summary from mod/_metadata/modinfo.json on the left,
-and art/card.svg drawn in a dark card on the right. Only art/card.svg differs
-between mods, so keep this file identical in both repos.
+With art/hero.jpg, a 1920x1080 in-game shot, the shot goes full-bleed with the
+mod's name and summary from mod/_metadata/modinfo.json bottom left over a dark
+fade. Without it, the frame is a night-blue background with faint orbits and
+stars, the name and summary on the left, and art/card.svg in a dark card on the
+right. Only the art differs between mods, so the file copies to another mod as is.
 
     uv run tools/make_logo.py
 """
@@ -149,6 +150,46 @@ def frame(name: str, summary: str, card_art: str) -> str:
 """
 
 
+def hero_frame(name: str, summary: str) -> str:
+    """Return the preview SVG with art/hero.jpg full-bleed and the text bottom left.
+
+    Args:
+        name: The mod's name, on one line.
+        summary: The one-line tagline under the name.
+
+    Returns:
+        The SVG document.
+    """
+    tagline = textwrap.wrap(summary, width=26)
+    tagline_top = HEIGHT - 110 - (len(tagline) - 1) * 52
+    title_top = tagline_top - 80
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
+  <defs>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#0b0b22" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0b0b22" stop-opacity="0.92"/>
+    </linearGradient>
+    <filter id="badgeShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <image href="hero.jpg" width="{WIDTH}" height="{HEIGHT}" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="{WIDTH}" height="{HEIGHT}" fill="url(#fade)"/>
+
+  <rect x="140" y="{title_top - 160:.0f}" width="90" height="12" rx="6" fill="#ff9a3c"/>
+  <g font-family="{FONT}" font-weight="800" fill="#ffffff" letter-spacing="-3" font-size="128">
+    <text x="136" y="{title_top:.0f}">{escape(name)}</text>
+  </g>
+  <g font-family="{FONT}" font-weight="500" fill="#e2e9f7" font-size="44">
+    {text_block(tagline, 142, tagline_top, 52, 0)}
+  </g>
+
+  {badge()}
+</svg>
+"""
+
+
 def main() -> int:
     """Write art/logo.svg and render it to mod/_metadata/0.png.
 
@@ -161,16 +202,25 @@ def main() -> int:
         return 1
     with (ROOT / "mod/_metadata/modinfo.json").open(encoding="utf-8") as f:
         info = json.load(f)
-    card = (ROOT / "art/card.svg").read_text(encoding="utf-8")
+    name, summary = info["name"], info.get("summary", "")
+    if (ROOT / "art/hero.jpg").exists():
+        svg = hero_frame(name, summary)
+    else:
+        svg = frame(name, summary, (ROOT / "art/card.svg").read_text(encoding="utf-8"))
     svg_path = ROOT / "art/logo.svg"
-    svg_path.write_text(
-        frame(info["name"], info.get("summary", ""), card),
-        encoding="utf-8",
-        newline="\n",
-    )
+    svg_path.write_text(svg, encoding="utf-8", newline="\n")
     png_path = ROOT / "mod/_metadata/0.png"
     subprocess.run(
-        [converter, "-w", str(WIDTH), "-h", str(HEIGHT), str(svg_path), "-o", str(png_path)],
+        [
+            converter,
+            "-w",
+            str(WIDTH),
+            "-h",
+            str(HEIGHT),
+            str(svg_path),
+            "-o",
+            str(png_path),
+        ],
         check=True,
         encoding="utf-8",
         errors="replace",

@@ -30,8 +30,8 @@ local STEPS = { 100, 1000 }
 -- which fails an engine assertion (gui/menu/main_menu.tl:635-655). A load waits up to this long for it to go idle.
 local IDLE_WAIT_S = 90
 
--- Mod option keys each arm sets to its first choice, the "Off" or "Base game" one (options.lua). Erosion is off in
--- both arms, so idle cash on the booked balance does not swamp the flows. The unit tests own erosion.
+-- Mod option keys each arm sets to its first choice, the "Off" or "Base game" one (options.lua). Every comparison
+-- arm switches erosion off, so idle cash on the booked balance does not swamp the flows. The unit tests own erosion.
 local ARMS = {
 	mod = { "inflation.erosion" },
 	-- Logs how the save's road stations and depots join their streets, the reference for scripted maps.
@@ -41,6 +41,8 @@ local ARMS = {
 	speed = { "inflation.erosion" },
 	-- Every default on, erosion and loan rates included: takes loans and logs offers and loans each month.
 	probe = {},
+	-- Stages the preview's hero scene: a steam express on one of the save's rail lines, screenshotted.
+	shoot = {},
 	-- Modernising: both move the calendar to FLEET_YEAR. fleetnew replaces each road vehicle with the fastest one on
 	-- sale that carries what it carried, fleetold keeps the old fleet. Base twins switch the mod off.
 	fleetold = { "inflation.erosion" },
@@ -169,8 +171,6 @@ local function takeLoan(wantModRate)
 	return "no offer to take"
 end
 
--- The stored params of the save's first modular rail station: every key, and the first three modules in full, to
--- copy when a script builds a station.
 -- Each road station and depot: file, then every frozen node as id@x,y:street edges. A node the player's street joins
 -- carries 2 or more, which shows which node a working build joins.
 local function roadJoins()
@@ -195,6 +195,8 @@ local function roadJoins()
 	return table.concat(parts, " | ")
 end
 
+-- The stored params of the save's first modular rail station: every key, and the first three modules in full, to
+-- copy when a script builds a station.
 local function stationParams()
 	local out = {}
 	api.engine.forEachEntityWithComponent(function(e)
@@ -324,6 +326,92 @@ local function modernise(year)
 		parts[#parts + 1] = ("%d:%d->%d(%.0fkm/h)"):format(e, old, new, speed * 3.6)
 	end, api.type.ComponentType.TRANSPORT_VEHICLE)
 	return ("replaced %d skipped %d %s"):format(done, skipped, table.concat(parts, " "))
+end
+
+-- The LNER A4 steam express, on sale 1935-1975.
+local SHOOT_YEAR = 1970
+local STEAM = "lner_class_a4"
+
+-- The model whose file name contains `name`, or nil.
+local function modelNamed(name)
+	for id in pairs(api.res.modelRep.getAll()) do
+		local ok, file = pcall(api.res.modelRep.getName, id)
+		if ok and tostring(file):find(name, 1, true) then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Unpowered rail passenger cars on sale in `year`, up to `count`.
+local function coaches(year, count)
+	local out = {}
+	for id in pairs(api.res.modelRep.getAll()) do
+		local md = api.res.modelRep.get(id).metadata
+		local tv, rail, land = md.transportVehicle, md.railVehicle, md.landVehicle
+		local powered = land ~= nil and land.engines ~= nil and #land.engines > 0
+		local onSale = md.availability ~= nil and md.availability.yearFrom <= year and (md.availability.yearTo == 0 or md.availability.yearTo >= year)
+		if tv and rail and not powered and onSale and #out < count and tostring(api.res.modelRep.getName(id)):find("waggon") then
+			for i = 1, #tv.compartments do
+				for j = 1, #tv.compartments[i].loadConfigs do
+					local inc = tv.compartments[i].loadConfigs[j].cargoEntry.cargoTypeSet.cargoClassesIncluded
+					for k = 1, #inc do
+						if tostring(inc[k]) == "PASSENGERS" and out[#out] ~= id then out[#out + 1] = id end
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- A train config for the model ids in order, laid out like the vehicle store's buy step (gui.zip
+-- gui/line_vehicle_mgmt/vehicle_util.tl:8-28). Lists are built whole because native lists come back as copies.
+local function trainConfig(ids)
+	local parts = {}
+	for _, id in ipairs(ids) do
+		local part = api.type.TransportVehiclePart.new()
+		part.part.modelId = id
+		part.part.reversed = false
+		local loads, auto = {}, {}
+		for k = 1, #api.res.modelRep.get(id).metadata.transportVehicle.compartments do
+			local lc = api.type.LoadConfig.new()
+			lc.loadConfigIndex = 0
+			loads[k], auto[k] = lc, true
+		end
+		part.part.compartment2loadConfig = loads
+		part.autoLoadConfig = auto
+		part.purchaseTime = math.max(1, math.floor(gameTime()))
+		parts[#parts + 1] = part
+	end
+	local cfg = api.type.TransportVehicleConfig.new()
+	cfg.vehicles = parts
+	cfg.vehicleGroups = { #parts }
+	cfg.muFileNames = {}
+	return cfg
+end
+
+-- The first rail vehicle with a line and a depot: (vehicle, line, depot), or nil. Logs every rail vehicle seen.
+local function railLine()
+	local seen, pick = {}, nil
+	api.engine.forEachEntityWithComponent(function(e)
+		local cfg = component(e, "TRANSPORT_VEHICLE").transportVehicleConfig
+		local first = cfg and cfg.vehicles[1]
+		if first == nil or api.res.modelRep.get(first.part.modelId).metadata.railVehicle == nil then
+			return
+		end
+		local pair = api.engine.util.vehicle.findBestLineAndDepotForVehicle(e)
+		seen[#seen + 1] = ("%d:%s line=%s depot=%s"):format(e, tostring(api.res.modelRep.getName(first.part.modelId)),
+			tostring(pair[1]), tostring(pair[2]))
+		if pick == nil and pair[1] and pair[1] >= 0 and pair[2] and pair[2] >= 0 then
+			pick = { e, pair[1], pair[2] }
+		end
+	end, api.type.ComponentType.TRANSPORT_VEHICLE)
+	say(("shoot rail vehicles %d: %s"):format(#seen, table.concat(seen, " | ")))
+	if pick then
+		return pick[1], pick[2], pick[3]
+	end
+	return nil
 end
 
 local function logbookNames(entity)
@@ -545,6 +633,7 @@ function e2e.start(armToken, months, save)
 	local monthLength, loadTime, slowed
 	local idleSince, lastIdleLog = os.time(), 0
 	local sweep = { index = 0, real = 0, game = 0, frames = 0 }
+	local shot
 
 	local function fail(what, err)
 		say(("abort: %s: %s"):format(what, tostring(err)))
@@ -678,7 +767,17 @@ function e2e.start(armToken, months, save)
 		if arm:match("fleetnew") then
 			probe("modernise", function() return modernise(FLEET_YEAR) end)
 		end
-		if arm == "speed" then
+		if arm == "shoot" then
+			local vehicle, line, depot = railLine()
+			if not line then
+				fail("shoot", "no rail vehicle with a line and a depot")
+				return
+			end
+			shot = { line = line, depot = depot, near = vehicle, at = os.time(), step = "date", trains = {} }
+			api.cmd.sendCommand(api.cmd.makeGameSetDateCmd(api.type.Date.new(SHOOT_YEAR, 6, 1)))
+			setSpeed(1)
+			stage = "shooting"
+		elseif arm == "speed" then
 			stage = "sweep"
 		else
 			setSpeed(speedup)
@@ -780,6 +879,64 @@ function e2e.start(armToken, months, save)
 		say(ok and ("steps sent %d"):format(STEPS[sweep.step]) or ("fail steps: " .. tostring(err)))
 	end
 
+	-- Real seconds from the date change, which train, and camera distance in metres. The game runs at 4x after the
+	-- buy, so the train is out of the depot by the first shot.
+	local SHOTS = { { 60, "steam", 60 }, { 75, "steam", 120 }, { 90, "steam", 35 }, { 105, "steam", 220 } }
+	local function shootStep()
+		local elapsed = os.time() - shot.at
+		if shot.step == "date" and elapsed >= 3 then
+			shot.step = "buy"
+			local steamIds = { modelNamed(STEAM) }
+			for _, id in ipairs(coaches(SHOOT_YEAR, 3)) do
+				steamIds[#steamIds + 1] = id
+			end
+			say(("shoot year=%s train=%s"):format(fmt(api.engine.util.getYear()), table.concat(steamIds, ",")))
+			setSpeed(4)
+			for key, ids in pairs({ steam = steamIds }) do
+				api.cmd.sendCommand(api.cmd.makeVehicleBuyCmd(api.engine.util.getPlayer(), shot.depot, trainConfig(ids)),
+					function(res, success)
+						shot.trains[key] = success and res.resultVehicleEntity or nil
+						say(("shoot bought %s=%s entity=%s"):format(key, tostring(success), tostring(shot.trains[key])))
+						if shot.trains[key] then
+							api.cmd.sendCommand(api.cmd.makeVehicleSetLineCmd(shot.trains[key], shot.line, 0), function(_r, ok)
+								say(("shoot %s on line=%s"):format(key, tostring(ok)))
+							end)
+						end
+					end)
+			end
+			return
+		end
+		shot.next = shot.next or 1
+		local s = SHOTS[shot.next]
+		if s == nil then
+			say("shoot done")
+			finish()
+			return
+		end
+		if elapsed < s[1] then
+			if elapsed == s[1] - 3 and shot.followed ~= shot.next then
+				shot.followed = shot.next
+				local target = shot.trains[s[2]] or shot.near
+				local ok, err = pcall(api.gui.camera.followEntity, target, true)
+				say(("shoot follow %s=%s %s"):format(s[2], tostring(target), ok and "ok" or tostring(err)))
+			elseif elapsed == s[1] - 1 and shot.zoomed ~= shot.next then
+				shot.zoomed = shot.next
+				local ok, err = pcall(function()
+					local c = api.gui.camera.getCameraData()
+					api.gui.camera.setCameraData(api.type.Vec5f.new(c[1], c[2], s[3], c[4], c[5]))
+				end)
+				say(("shoot zoom %s to %d %s"):format(s[2], s[3], ok and "ok" or tostring(err)))
+			end
+			return
+		end
+		shot.next = shot.next + 1
+		local okCam, cam = pcall(api.gui.camera.getCameraData)
+		local ok, err = pcall(api.gui.camera.takeScreenshot, 2)
+		say(("shoot screenshot %d of %s camera=%s %s"):format(shot.next - 1, s[2],
+			okCam and ("%.0f,%.0f d=%.0f a=%.2f p=%.2f"):format(cam[1], cam[2], cam[3], cam[4], cam[5]) or tostring(cam),
+			ok and "taken" or tostring(err)))
+	end
+
 	-- Waits for the mod hub to go idle, then asks for the save's details.
 	local function idleStep()
 		local okState, busy, detail = pcall(modhubState)
@@ -845,6 +1002,11 @@ function e2e.start(armToken, months, save)
 			local ok, err = pcall(begin)
 			if not ok then
 				fail("start", err)
+			end
+		elseif stage == "shooting" and frames % 10 == 0 then
+			local ok, err = pcall(shootStep)
+			if not ok then
+				say("fail shooting: " .. tostring(err))
 			end
 		elseif stage == "running" then
 			local ok, err = pcall(tick)

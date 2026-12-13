@@ -18,5 +18,9 @@ target-version = "py314"
 select = ["E", "F", "I", "N", "UP", "D"]
 ignore = ["D203", "D213"]
 
+[tool.ruff.lint.per-file-ignores]
+# SVG markup in f-string templates, which the formatter can't wrap.
+"tools/make_logo.py" = ["E501"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"

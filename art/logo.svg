@@ -1,157 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
   <defs>
-    <radialGradient id="sky" cx="30%" cy="35%" r="90%">
-      <stop offset="0" stop-color="#2a2a63"/>
-      <stop offset="1" stop-color="#0b0b22"/>
-    </radialGradient>
-    <linearGradient id="cardFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1f2a3a"/>
-      <stop offset="1" stop-color="#121a26"/>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.45" stop-color="#0b0b22" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0b0b22" stop-opacity="0.92"/>
     </linearGradient>
-    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%">
-      <feGaussianBlur stdDeviation="22"/>
-    </filter>
-    <clipPath id="cardClip">
-      <rect x="1060" y="110" width="720" height="720" rx="48"/>
-    </clipPath>
     <filter id="badgeShadow" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="10"/>
     </filter>
   </defs>
 
-  <rect width="1920" height="1080" fill="url(#sky)"/>
-  <g fill="none" stroke="#8fb4ff" stroke-opacity="0.10" stroke-width="3">
-    <ellipse cx="560" cy="560" rx="520" ry="170" transform="rotate(-14 560 560)"/>
-    <ellipse cx="560" cy="560" rx="760" ry="250" transform="rotate(-14 560 560)"/>
-    <ellipse cx="560" cy="560" rx="1040" ry="340" transform="rotate(-14 560 560)"/>
-  </g>
-  <g>
-    <circle cx="622" cy="163" r="2.5" fill="#ffffff" fill-opacity="0.18"/>
-    <circle cx="1029" cy="395" r="1.3" fill="#ffffff" fill-opacity="0.35"/>
-    <circle cx="72" cy="468" r="1.3" fill="#ffffff" fill-opacity="0.19"/>
-    <circle cx="815" cy="893" r="1.4" fill="#ffffff" fill-opacity="0.24"/>
-    <circle cx="1205" cy="1024" r="2.4" fill="#ffffff" fill-opacity="0.31"/>
-    <circle cx="1874" cy="50" r="2.9" fill="#ffffff" fill-opacity="0.27"/>
-    <circle cx="277" cy="127" r="1.8" fill="#ffffff" fill-opacity="0.48"/>
-    <circle cx="347" cy="628" r="2.5" fill="#ffffff" fill-opacity="0.30"/>
-    <circle cx="1052" cy="68" r="1.3" fill="#ffffff" fill-opacity="0.23"/>
-    <circle cx="1306" cy="462" r="1.8" fill="#ffffff" fill-opacity="0.38"/>
-    <circle cx="870" cy="324" r="2.8" fill="#ffffff" fill-opacity="0.43"/>
-    <circle cx="469" cy="620" r="2.3" fill="#ffffff" fill-opacity="0.50"/>
-    <circle cx="1401" cy="311" r="3.2" fill="#ffffff" fill-opacity="0.20"/>
-    <circle cx="803" cy="818" r="1.5" fill="#ffffff" fill-opacity="0.35"/>
-    <circle cx="75" cy="722" r="2.7" fill="#ffffff" fill-opacity="0.38"/>
-    <circle cx="1681" cy="339" r="2.6" fill="#ffffff" fill-opacity="0.39"/>
-    <circle cx="1113" cy="493" r="2.9" fill="#ffffff" fill-opacity="0.53"/>
-    <circle cx="910" cy="717" r="1.3" fill="#ffffff" fill-opacity="0.43"/>
-    <circle cx="1242" cy="1073" r="2.8" fill="#ffffff" fill-opacity="0.26"/>
-    <circle cx="741" cy="722" r="1.2" fill="#ffffff" fill-opacity="0.33"/>
-    <circle cx="323" cy="126" r="1.3" fill="#ffffff" fill-opacity="0.46"/>
-    <circle cx="248" cy="267" r="2.0" fill="#ffffff" fill-opacity="0.50"/>
-    <circle cx="155" cy="485" r="2.3" fill="#ffffff" fill-opacity="0.50"/>
-    <circle cx="1573" cy="933" r="1.8" fill="#ffffff" fill-opacity="0.32"/>
-    <circle cx="689" cy="955" r="3.1" fill="#ffffff" fill-opacity="0.21"/>
-    <circle cx="338" cy="251" r="1.7" fill="#ffffff" fill-opacity="0.34"/>
-    <circle cx="1131" cy="284" r="1.2" fill="#ffffff" fill-opacity="0.32"/>
-    <circle cx="709" cy="612" r="3.1" fill="#ffffff" fill-opacity="0.43"/>
-    <circle cx="990" cy="667" r="2.6" fill="#ffffff" fill-opacity="0.17"/>
-    <circle cx="1727" cy="842" r="2.9" fill="#ffffff" fill-opacity="0.47"/>
-    <circle cx="753" cy="431" r="1.4" fill="#ffffff" fill-opacity="0.40"/>
-    <circle cx="120" cy="73" r="1.6" fill="#ffffff" fill-opacity="0.21"/>
-    <circle cx="653" cy="57" r="1.2" fill="#ffffff" fill-opacity="0.21"/>
-    <circle cx="195" cy="393" r="1.3" fill="#ffffff" fill-opacity="0.50"/>
-    <circle cx="1179" cy="160" r="1.7" fill="#ffffff" fill-opacity="0.29"/>
-    <circle cx="699" cy="133" r="2.9" fill="#ffffff" fill-opacity="0.55"/>
-    <circle cx="895" cy="523" r="1.4" fill="#ffffff" fill-opacity="0.19"/>
-    <circle cx="658" cy="286" r="2.9" fill="#ffffff" fill-opacity="0.21"/>
-    <circle cx="44" cy="1027" r="2.3" fill="#ffffff" fill-opacity="0.21"/>
-    <circle cx="1043" cy="29" r="2.3" fill="#ffffff" fill-opacity="0.54"/>
-    <circle cx="1658" cy="752" r="1.7" fill="#ffffff" fill-opacity="0.30"/>
-    <circle cx="321" cy="834" r="2.3" fill="#ffffff" fill-opacity="0.46"/>
-    <circle cx="633" cy="241" r="2.8" fill="#ffffff" fill-opacity="0.54"/>
-    <circle cx="1637" cy="871" r="2.8" fill="#ffffff" fill-opacity="0.45"/>
-    <circle cx="435" cy="559" r="1.9" fill="#ffffff" fill-opacity="0.16"/>
-    <circle cx="54" cy="302" r="1.7" fill="#ffffff" fill-opacity="0.43"/>
-    <circle cx="1837" cy="483" r="3.1" fill="#ffffff" fill-opacity="0.55"/>
-    <circle cx="1834" cy="394" r="1.6" fill="#ffffff" fill-opacity="0.24"/>
-    <circle cx="378" cy="221" r="2.4" fill="#ffffff" fill-opacity="0.51"/>
-    <circle cx="1614" cy="518" r="2.5" fill="#ffffff" fill-opacity="0.47"/>
-    <circle cx="163" cy="713" r="3.0" fill="#ffffff" fill-opacity="0.46"/>
-    <circle cx="1440" cy="516" r="1.6" fill="#ffffff" fill-opacity="0.47"/>
-    <circle cx="638" cy="865" r="3.1" fill="#ffffff" fill-opacity="0.31"/>
-    <circle cx="771" cy="1023" r="2.6" fill="#ffffff" fill-opacity="0.22"/>
-    <circle cx="244" cy="163" r="3.0" fill="#ffffff" fill-opacity="0.47"/>
-    <circle cx="281" cy="893" r="3.2" fill="#ffffff" fill-opacity="0.41"/>
-    <circle cx="673" cy="593" r="1.5" fill="#ffffff" fill-opacity="0.16"/>
-    <circle cx="1864" cy="702" r="2.3" fill="#ffffff" fill-opacity="0.52"/>
-    <circle cx="833" cy="941" r="2.9" fill="#ffffff" fill-opacity="0.23"/>
-    <circle cx="484" cy="316" r="1.7" fill="#ffffff" fill-opacity="0.38"/>
-  </g>
+  <image href="hero.jpg" width="1920" height="1080" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="1920" height="1080" fill="url(#fade)"/>
 
-  <rect x="140" y="213" width="90" height="12" rx="6" fill="#ff9a3c"/>
-  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="800" fill="#ffffff" letter-spacing="-3">
-    <text x="140" y="393" font-size="140">Speed</text>
-    <text x="140" y="540" font-size="140">Matters</text>
+  <rect x="140" y="678" width="90" height="12" rx="6" fill="#ff9a3c"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="800" fill="#ffffff" letter-spacing="-3" font-size="128">
+    <text x="136" y="838">Speed Matters</text>
   </g>
-  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="500" fill="#c9d6ee" font-size="40">
-    <text x="144" y="698">Fast delivery pays and a modern</text>
-    <text x="144" y="750">fleet is worth it.</text>
-  </g>
-
-  <rect x="1070" y="140" width="720" height="720" rx="48" fill="#000" fill-opacity="0.45" filter="url(#soft)"/>
-  <rect x="1060" y="110" width="720" height="720" rx="48" fill="url(#cardFill)"/>
-  <g clip-path="url(#cardClip)">
-    <g transform="translate(1110 160) scale(1.1071)">
-      <!-- The Speed Matters card illustration, drawn in a 560 x 560 box. tools/make_logo.py places it in the shared frame. -->
-<g>
-  <defs>
-    <linearGradient id="trail" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="250" y2="0">
-      <stop offset="0" stop-color="#e8836f" stop-opacity="0"/>
-      <stop offset="1" stop-color="#e8836f" stop-opacity="1"/>
-    </linearGradient>
-  </defs>
-
-  <!-- doppler: wavefronts bunched and blue ahead, stretched and red behind -->
-  <g fill="none" stroke-linecap="round" stroke-width="9">
-    <path d="M 470 200 A 90 90 0 0 1 470 340" stroke="#7ec0f5"/>
-    <path d="M 494 186 A 110 110 0 0 1 494 354" stroke="#5aa9ee" stroke-opacity="0.75"/>
-    <path d="M 518 172 A 130 130 0 0 1 518 368" stroke="#3a90e2" stroke-opacity="0.5"/>
-    <path d="M 120 196 A 110 110 0 0 0 120 344" stroke="#e8836f" stroke-opacity="0.8"/>
-    <path d="M 70 168 A 150 150 0 0 0 70 372" stroke="#e8836f" stroke-opacity="0.5"/>
-    <path d="M 24 140 A 190 190 0 0 0 24 400" stroke="#e8836f" stroke-opacity="0.25"/>
-  </g>
-
-  <!-- speed streaks out the back -->
-  <g stroke-linecap="round" stroke="url(#trail)">
-    <line x1="30" y1="232" x2="250" y2="232" stroke-width="13"/>
-    <line x1="10" y1="270" x2="240" y2="270" stroke-width="17"/>
-    <line x1="40" y1="308" x2="245" y2="308" stroke-width="13"/>
-  </g>
-
-  <!-- the locomotive, sheared so the top runs ahead of the wheels -->
-  <g transform="translate(300 340) skewX(-26) translate(-300 -340)">
-    <path d="M 170 212 L 400 212 Q 452 212 482 262 L 496 312 L 170 312 Z"
-          fill="#2170c0" stroke="#bcd9f5" stroke-width="8" stroke-linejoin="round"/>
-    <path d="M 170 212 L 222 212 L 222 312 L 170 312 Z" fill="#1b5c9f"/>
-    <path d="M 408 226 Q 444 228 466 262 L 408 262 Z" fill="#bcd9f5"/>
-    <rect x="252" y="228" width="46" height="30" rx="6" fill="#bcd9f5"/>
-    <rect x="314" y="228" width="46" height="30" rx="6" fill="#bcd9f5"/>
-    <rect x="178" y="312" width="314" height="18" rx="5" fill="#163f69" stroke="#bcd9f5" stroke-width="5"/>
-  </g>
-
-  <!-- wheels stay round under the shear -->
-  <g fill="#163f69" stroke="#bcd9f5" stroke-width="6">
-    <circle cx="212" cy="352" r="20"/>
-    <circle cx="264" cy="352" r="20"/>
-    <circle cx="372" cy="352" r="20"/>
-    <circle cx="424" cy="352" r="20"/>
-  </g>
-
-  <!-- the rail -->
-  <rect x="120" y="374" width="400" height="8" rx="4" fill="#bcd9f5"/>
-</g>
-
-    </g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="500" fill="#e2e9f7" font-size="44">
+    <text x="142" y="918">Fast delivery pays and a</text>
+    <text x="142" y="970">modern fleet is worth it.</text>
   </g>
 
   <circle cx="1789" cy="957" r="95" fill="#000" fill-opacity="0.5" filter="url(#badgeShadow)"/>
