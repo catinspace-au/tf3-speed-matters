@@ -690,7 +690,7 @@ The Mod Hub download folder is managed by the game. Do not write into it.
 
 Mod anatomy: a directory named for the mod id, containing `mod.json`, `_metadata/modinfo.json`, `_content.json`, `strings.json` and `content/`.
 
-Upload through the Mod Hub in the main menu. **Bump `revision` in `mod.json` before every upload** -- a package byte-identical to one already uploaded is rejected. The game writes `_metadata/mod.io_fileid.txt` and `.cooked_*` files into the staging copy, both of which belong in `.gitignore`.
+Upload through the Mod Hub in the main menu, signed in with a Paradox account that fronts mod.io. A staging-area mod opens a dialog that reads its name, tags, author, description and preview from `_metadata/modinfo.json` and `_metadata/0.png`, with a pencil to edit them. Below sit a Set Public box, Update Metadata (greyed on a first upload), a changelog field, Validation with a Re-Validate button, read-only PC and Console ticks showing which platforms the package validated for (the player cannot untick one), and "A new mod will be created on mod.io" before the first Upload. A first upload waits as pending approval before it is listed. **Bump `revision` in `mod.json` before every upload** -- a package byte-identical to one already uploaded is rejected. The game writes `_metadata/mod.io_fileid.txt` and `.cooked_*` files into the staging copy, both of which belong in `.gitignore`.
 
 Platforms belong to the FILE rather than the mod, and are fixed at upload. Mod size limit is 500 MB. Mods are free and non-commercial only. Game files may be used, but the source must be stated.
 

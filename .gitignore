@@ -53,7 +53,7 @@ SCOPE.md
 # staging copy, and mod.io rejects a package identical to one already uploaded,
 # so the file id is machine state rather than source.
 .cooked_*
-_metadata/mod.io_fileid.txt
+mod/_metadata/mod.io_fileid.txt
 texture_metadata_cache.lua
 
 # Teal build output
