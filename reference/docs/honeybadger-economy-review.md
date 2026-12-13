@@ -1,6 +1,6 @@
 # HoneyBadger Gaming -- "the game is so mathematically unbalanced"
 
-HoneyBadger Gaming put 49 minutes into proving TF3's economy is upside down, and it's worth the watch: <https://www.youtube.com/watch?v=DPMb2bb-KK4> (published 2026-10-18, retrieved 2026-10-20). This is a summary in original words, lined up against what Speed Matters does about it.
+HoneyBadger Gaming put 49 minutes into proving TF3's economy is upside down, and it's worth the watch: <https://www.youtube.com/watch?v=DPMb2bb-KK4> (published 2026-10-18). This is a summary in original words, lined up against what Speed Matters does about it.
 
 *Snap. Same conclusion, reached independently, and this mod is the answer to it. Hopefully Urban Games folds it in, or something better, over time -- TF3 gets most of the rest right and has heaps of potential.*
 

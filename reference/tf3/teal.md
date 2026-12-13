@@ -18,7 +18,7 @@ Unprefixed paths are inside `base/content/<first segment>.zip`. Read one with `u
 
 ## Version lag
 
-0.24.1 is dated 2024-10-25, the local 0.24.8 2025-10-13. Changes that can make them disagree, from `CHANGELOG.md` at github.com/teal-language/tl, commit `c6b986e`, retrieved 2026-10-20:
+0.24.1 is dated 2024-10-25, the local 0.24.8 2025-10-13. Changes that can make them disagree, from `CHANGELOG.md` at github.com/teal-language/tl, commit `c6b986e`:
 
 | Release | Change |
 |---|---|
@@ -136,4 +136,4 @@ The two `.script` forms differ:
 
 Mods that ship declarations use `tealdef/<modid>_def.d.tl` requiring the rest (`mods/release/urbangames_campaign_mission_03/tealdef/urbangames_campaign_mission_03_def.d.tl:1-2`). 326 of the 332 shipped `.d.tl` open with `recordDef = true`, the flag `base/init.lua:244` reads to skip the global guard. Copy it. Why a declaration file needs it is UNVERIFIED.
 
-*Sources: the install's `base/content/*.zip`, `api/tealdef/`, `base/tealdef/`, `mods/release/`, `vscode-template/` and game binary, read 2026-10-20. Teal v0.24.1 source and `CHANGELOG.md` from github.com/teal-language/tl, retrieved 2026-10-20.*
+*Sources: the install's `base/content/*.zip`, `api/tealdef/`, `base/tealdef/`, `mods/release/`, `vscode-template/` and game binary. Teal v0.24.1 source and `CHANGELOG.md` from github.com/teal-language/tl.*

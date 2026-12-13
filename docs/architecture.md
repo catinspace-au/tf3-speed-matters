@@ -8,7 +8,7 @@ Speed Matters makes getting stuff there fast worth real money, and keeps raising
 - Inflation eats idle cash, not income. Costs and fares move together, and money sitting in the bank goes backwards.
 - Vehicle costs come from one formula over what each vehicle can do, modded ones included, so no truck is the best buy forever.
 
-What the game allows, and the evidence for it, is in `reference/tf3/` (`payment.md`, `economy.md`, `vehicle-metadata.md`).
+TF3's mechanics, each fact with the game file and line it came from, are in `reference/tf3/`.
 
 ## It's still a game
 
@@ -24,7 +24,7 @@ I already work into the evenings - this mod can't turn into a second job. A lot 
 
 Anything that I can make a formula, I do, so it doesn't need ongoing maintenance. I do the maths outside the game.
 
-A game update shouldn't break it, as much as I can anyway. The mod uses the hooks the game offers, and multiplies the game's numbers rather than replacing them. I only patch base code where there was no other way, and there's exactly one patch so far, the town rating. It checks itself against the game on every call, and if an update changes what it relies on, it switches off and tells you.
+A game update shouldn't break it, as much as I can anyway. The mod uses the hooks the game offers, and multiplies the game's numbers rather than replacing them. I only patch base code where there was no other way, and there are two patches, the town rating and the loan offers. Each switches off and tells you if an update changes what it relies on, and the town rating checks itself against the game on every call.
 
 Tuning is config, not code. Every number lives in `config.lua`, and the ones worth playing with are mod options. If a tester tells me "patience at 2x felt right", that's the fix.
 
@@ -110,7 +110,7 @@ m      = 1 - (1 - floor) * tanh( x / sLate)      -- late,  x >= 0
 | `delivery.<group>.referenceToleranceSeconds` | 1800 | the tolerance that width belongs to |
 | `delivery.<group>.tolerancePower` | 1 | 1 scales width with tolerance, 0 ignores it |
 
-Values are the shipped defaults in `mod/content/speed_matters/config.lua`, there to make the design concrete. Tuning moves them, and config.lua is the source.
+Values are the shipped defaults. Tuning moves them, and `mod/content/speed_matters/config.lua` is the source.
 
 Books, worked through at the shipped defaults (cap 1.5, floor 0.25, $s_e$ 0.5):
 
@@ -313,7 +313,7 @@ A vehicle counts for a cargo when its `cargoClassesIncluded` shares a tag with t
 
 Late cargo already costs you town rating, but on one flag per item: on time or not. The engine counts late items per town over half a year, and the town's Delivery rating is a clamped straight line on the on-time share, binned into six levels. Full pipeline in `reference/tf3/payment.md`.
 
-So each delivery gets a town score $g(r)$ instead of a 1 or a 0, and the Delivery rating reads the mod's per-town average of it. The mod patches `town_util.getRatingCargoDelivery` to do the reading, and swaps only the on-time share. The game's sensitivity and ramp stay, so the rating keeps meaning what players expect. Each town's record lives in the mod's saved script state, the way the base towns script keeps its own. A town the mod has no record for keeps the base rating, and so does any failure. It's the mod's one patch, so it checks itself: every call re-does the base calculation and compares answers, and the first time they differ the patch stands down for good. Standing down means the base rating, and a one-off notice telling the player.
+So each delivery gets a town score $g(r)$ instead of a 1 or a 0, and the Delivery rating reads the mod's per-town average of it. The mod patches `town_util.getRatingCargoDelivery` to do the reading, and swaps only the on-time share. The game's sensitivity and ramp stay, so the rating keeps meaning what players expect. Each town's record lives in the mod's saved script state, the way the base towns script keeps its own. A town the mod has no record for keeps the base rating, and so does any failure. It's a patch, so it checks itself: every call re-does the base calculation and compares answers, and the first time they differ the patch stands down for good. Standing down means the base rating, and a one-off notice telling the player.
 
 ![One delivery's score against r, and the Delivery rating a town ends up with against the median r of its deliveries](img/town-rating.svg)
 
@@ -417,7 +417,7 @@ rate   = ratePerYear                                         -- flat
 
 ## Vehicle costs
 
-One formula sets what every vehicle costs to buy and run, from what it can do, base and modded alike. `cost_formula.lua` is meant to be one module that both Speed Matters and Fleet Manager carry, applied once whichever are loaded, so both balance base costs the same way. "With Fleet Manager" has how.
+One formula sets what every vehicle costs to buy and run, from what it can do, base and modded alike. `cost_formula.lua` is one module both Speed Matters and Fleet Manager carry, applied once whichever are loaded, so both balance base costs the same way. "With Fleet Manager" has how.
 
 The base game already prices on capability. Running cost $R$ is average speed $v$ times capacity times a constant, and price $P$ is six years of it. So speed and capacity cancel, and the yearly cost per unit carried comes down to
 
@@ -514,7 +514,7 @@ Cargo goes to the vehicle its last leg rode, since the game can hand the event a
 
 ## Mod options
 
-32 options in 8 blocks, so a tester can try any of it from the mod settings with no file edits. Each option picks a value for one or more config paths, and opens on whatever `config.lua` says.
+Every dial worth tuning is a mod option, grouped in blocks, so a tester can try any of it from the mod settings with no file edits. Each option picks a value for one or more config paths, and opens on whatever `config.lua` says.
 
 The settings screen is one flat list with no headers or tooltips. So a block is a shared name prefix in a fixed order, and each block opens on its main dial:
 
@@ -556,12 +556,12 @@ And the mod touches the base game as little as it can. Highest rung on Fleet Man
 | `erosion.lua` | pure | balance, debt, year, config | cash charge or credit | unit |
 | `loans.lua` | pure | year, loan size, months, config | loan rate, principal owed, interest top-up | unit |
 | `year_index.lua` | pure | construction cost year index, config | the flattened index | unit |
-| `cost_formula.lua` (meant to be shared with Fleet Manager), `model_costs.lua` | pure | model metadata, config | price and running cost | unit |
+| `cost_formula.lua`, `model_costs.lua`, shared with Fleet Manager | pure | model metadata, config | price and running cost | unit |
 | `mod.script.lua` `preRunFn` | adapter | config | construction cost year index | in game |
 | `mod_post.script.lua` `postRunFn` | adapter | `api.res.modelRep`, mod options | vehicle costs, rank cut, `settings.res` | in game |
 | `fare.script.lua` | adapter | `OnCalcTicketPrice`, `SimCargo`, line stop departures, game time | per-item multipliers, per-town records | in game |
 | town rating patch, in `fare.script.lua` | adapter | per-town records | the share the Delivery rating reads | in game |
-| `cash.script.lua` | adapter | balance, game time | `OTHER` journal entry | in game |
+| `cash.script.lua` | adapter | balance, loans, game time | `OTHER` and `INTEREST` journal entries, loan offer rates | in game |
 | `fare_ledger.lua` | pure | each fare's change from the base fare | bonus and penalty per vehicle, line and world | unit |
 | `gui/` cards | adapter | logbooks | vehicle, line and game bar readouts | not yet |
 | `compat.lua`, `compat_notice` | adapter | a feature that stood down | one plain-words notice | in game |
@@ -575,13 +575,13 @@ The pure modules make no `api.` calls and test under `luajit` with `busted`. The
 | Fare multiplier | own game script on `OnCalcTicketPrice` | 1 |
 | Rank cut | `postRunFn` multiplies `ticketPriceMultiplierAtMaxLevel` toward 1 | 2 |
 | Year index | `preRunFn`, multiplied | 2 |
-| Vehicle costs | `postRunFn` on `modelRep`, multiplied, as the base game applies its difficulty scales | 2 |
+| Vehicle costs | `postRunFn` on `modelRep`, multiplied, with the base game's difficulty scale kept whole | 2 |
 | Cash erosion | `makeJournalBookAssetCmd`, `OTHER` | 1 |
 | Loan offer rates | wrap `loan_util` offer functions | 8 |
 | Model metadata | read only | 1 |
 | Town rating | wraps `town_util.getRatingCargoDelivery`, self-checked | 8 |
 
-The town rating is the one patch, and it's held to the minimum: one function wrapped, one helper called, and a self-check that stands it down the moment the base game changes. Anything that stands down tells the player in a plain-words notice. Every touchpoint, how heavy it is and how it backs off: `docs/base-game-overrides.md`. Fleet Manager books under `MAINTENANCE`, Speed Matters under `OTHER`.
+The town rating and the loan offers are the two patches, each held to the minimum. The town rating wraps one function, calls one helper, and a self-check stands it down the moment the base game changes. The loan wrap changes one field of an offer the base function built. Anything that stands down tells the player in a plain-words notice. Every touchpoint, how heavy it is and how it backs off: `docs/base-game-overrides.md`. Fleet Manager books under `MAINTENANCE`, Speed Matters under `OTHER`.
 
 ## Open
 

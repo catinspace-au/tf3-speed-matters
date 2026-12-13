@@ -72,7 +72,8 @@ local function classesOf(tv)
 	for i = 1, #tv.compartments do
 		local loadConfigs = tv.compartments[i].loadConfigs
 		for j = 1, #loadConfigs do
-			local included = loadConfigs[j].cargoEntry.cargoTypeSet.cargoClassesIncluded
+			local typeSet = loadConfigs[j].cargoEntry and loadConfigs[j].cargoEntry.cargoTypeSet
+			local included = typeSet and typeSet.cargoClassesIncluded or {}
 			for k = 1, #included do
 				set[included[k]] = true
 			end
@@ -94,9 +95,11 @@ local function allModels()
 			if tv == nil then
 				return nil
 			end
+			-- A model with no availability is on sale in every year.
+			local on = md.availability or {}
 			return {
 				carrier = carrierName(tv.carrier), topSpeed = topSpeedOf(md),
-				yearFrom = md.availability.yearFrom, yearTo = md.availability.yearTo,
+				yearFrom = on.yearFrom or 0, yearTo = on.yearTo or 0,
 				classes = classesOf(tv), priceFactor = tv.priceFactor,
 			}
 		end)

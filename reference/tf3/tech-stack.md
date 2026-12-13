@@ -67,17 +67,17 @@ Writes go through `api.cmd` as commands, never by mutating a component. Roughly 
 
 This is almost certainly because the simulation has to stay deterministic across save, load and multiplayer. Treat it as a hard boundary rather than an inconvenience -- there is no supported way around it, and the read surface is explicitly documented as read-only.
 
-## Tooling now installed
+## Tooling
 
-| Tool | Version | For |
-|---|---|---|
-| `luajit` | 2.1 | The closest local interpreter to the game's Lua 5.2.2. Runs 5.2's `goto`, lacks its `bit32` |
-| `tl` | 0.24.8 | Teal compiler. `tl check` type-checks, `tl run` executes, `tl gen` emits Lua |
-| `cyan` | 0.4.1 | Teal build system and project manager, if the project grows past loose files |
-| `busted` | 2.3.0 | Lua test framework. Works on LuaJIT, which is what the pure-module tests need |
-| `luarocks` | 3.13.0 | Package manager for the above |
-| `lua-language-server` | 3.19.2 | Editor intelligence for plain Lua |
-| `uv` | 0.13.1 | Runs the Python support tools from the repo's `.venv` |
+| Tool | For |
+|---|---|
+| `luajit` | The closest local interpreter to the game's Lua 5.2.2. 2.1 runs 5.2's `goto`, lacks its `bit32` |
+| `tl` | Teal compiler. `tl check` type-checks, `tl run` executes, `tl gen` emits Lua |
+| `cyan` | Teal build system and project manager, if the project grows past loose files |
+| `busted` | Lua test framework, pinned in CI. Works on LuaJIT, which is what the pure-module tests need |
+| `luarocks` | Package manager for the above |
+| `lua-language-server` | Editor intelligence for plain Lua |
+| `uv` | Runs the Python support tools from the repo's `.venv` |
 
 All the luarocks packages are installed into the **5.1 tree**, not the default 5.5 one, so tests run on the same interpreter as the game. Their binaries live in `~/.luarocks/bin`, which needs to be on PATH.
 

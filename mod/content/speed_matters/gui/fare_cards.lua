@@ -37,7 +37,8 @@ function cards.readYear(entity)
 		local logbook = api.engine.util.logbook
 		return logbook.getLogValuePerYear(entity, cards.BONUS_LOG), logbook.getLogValuePerYear(entity, cards.PENALTY_LOG)
 	end)
-	if not ok or type(bonus) ~= "number" or type(penalty) ~= "number" then
+	-- The logbook reads 0 before its first flush, so 0 and 0 counts as nothing recorded.
+	if not ok or type(bonus) ~= "number" or type(penalty) ~= "number" or (bonus == 0 and penalty == 0) then
 		return nil
 	end
 	return { bonus = bonus, penalty = penalty }

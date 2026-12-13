@@ -91,11 +91,10 @@ The API splits in two:
 | Surface | Access | What it is |
 |---|---|---|
 | `api.engine` | **read only** | The entire entity-component-system. Every vehicle, line, town and industry as components you can read |
-| `api.cmd` | **write** | About 60 `make*Cmd` functions. The only sanctioned way to change game state |
+| `api.cmd` | **write** | The `make*Cmd` functions. The only sanctioned way to change game state |
 
 Anything that changes the world goes through a command. There is no writing to a component directly.
 
-Scale of what ships: 16 files and roughly 14,000 lines under `api/tealdef/`, plus 316 files of the base game's own typed mechanics under `base/tealdef/`.
 
 ## Mod entry points
 
@@ -406,7 +405,7 @@ local MyPluginRecipe = react.RegisterPluginRecipe(host.TheExtensionPoint, "MyPlu
 end)
 ```
 
-The host then calls `gui_react_util.usePlugins(point)` and renders what comes back. Lookup is `api.res.genericRep.getAllOfType("react-plugin " .. point.id)`, so a point nothing registers simply yields nothing. `::Name` is the base game's namespace, an empty modId.
+The host then calls `gui_react_util.usePlugins(point)` and renders what comes back. Lookup is `api.res.genericRep.getAllOfType("react-plugin " .. point.id)`, so a point nothing registers yields nothing. `::Name` is the base game's namespace, an empty modId.
 
 The points the base game registers:
 
@@ -709,4 +708,4 @@ Settling any of these needs a test probe in the game, not more reading.
 | Does a persistent world-space overlay perform acceptably over a large fleet? | No shipped mod does this, so there is no precedent to measure against |
 | Does load order govern resource overrides as well as interface replacement? | Compatibility with other vehicle mods |
 
-*Sources: the game's own `api/tealdef/` and `base/tealdef/` declarations and shipped `mods/release/` content, read 2026-10-16. Practitioner measurements and traps from published TF3 mod repositories and their documentation, retrieved 2026-10-16.*
+*Sources: the game's own `api/tealdef/` and `base/tealdef/` declarations and shipped `mods/release/` content. Practitioner measurements and traps from published TF3 mod repositories and their documentation.*

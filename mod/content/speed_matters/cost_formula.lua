@@ -73,13 +73,27 @@ function costFormula.balanced(m, cfg)
 	}
 end
 
--- The same result as factors on the model's current price and running cost, so another mod that also
--- multiplies keeps its effect in any load order. Assumes current costs are the formula's raw times the
--- authored ratio, which holds for base vehicles and for explicitly priced modded ones.
+-- Cost difficulty scale by the base game's 1-based slider level (base/difficulty_util.tl).
+local LEVEL_SCALE = { 0.5, 0.75, 1.0, 1.25, 1.5 }
+
+-- The price and running cost scales the base post-run pass applies for the base game's mod params.
+function costFormula.difficulty(baseParams)
+	local p = baseParams or {}
+	return {
+		price = LEVEL_SCALE[p["advancedOptions.vehiclePurchaseCostScale"] or 3] or 1,
+		runningCosts = LEVEL_SCALE[p["advancedOptions.vehicleMaintenanceScale"] or 3] or 1,
+	}
+end
+
+-- The same result as factors on the model's current price and running cost. `cfg.difficulty` is divided out of
+-- the authored ratio, so difficulty keeps its full effect, and so does a mod that multiplies after this one. One
+-- that multiplied before counts as authored cost. Assumes current costs are the formula's raw times the authored
+-- ratio, which holds for base vehicles and for explicitly priced modded ones.
 function costFormula.multipliers(m, cfg)
 	local raw = costFormula.raw(m, cfg.base)
-	local priceRatio = ratio(m.price, raw * cfg.base.priceYears, m.priceScale)
-	local runRatio = ratio(m.runningCosts, raw, m.runningCostScale)
+	local d = cfg.difficulty or {}
+	local priceRatio = ratio(m.price, raw * cfg.base.priceYears, m.priceScale) / (d.price or 1)
+	local runRatio = ratio(m.runningCosts, raw, m.runningCostScale) / (d.runningCosts or 1)
 	local alpha = cfg.authoredScaleWeight
 	local flexible = m.classes and m.classes.UNIVERSAL and (1 + cfg.universalPremium) or 1
 	local era = eraFactor(m, cfg)

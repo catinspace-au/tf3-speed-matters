@@ -44,8 +44,8 @@ local function loansFollowInflation()
 	return c.erosion.enabled and c.loans.enabled and not loansBroken
 end
 
--- Principal still owed on the mod-priced loans the base loan script holds, and their interest top-up for
--- `intervalYears`. Base-priced loans keep the base game's terms. Unreadable state counts as no debt and no top-up.
+-- Principal still owed on the mod-priced loans the base loan script holds, each weighted by the share of
+-- `intervalYears` it was owed for, and their interest top-up for that share. Base-priced loans keep the base game's terms. Unreadable state counts as no debt and no top-up.
 local loansWarned = false
 loanBook = function(intervalYears)
 	local ok, debt, topUp = pcall(function()
@@ -60,9 +60,11 @@ loanBook = function(intervalYears)
 				local paid = loan.timesPaid or 0
 				-- The base loan script moves lastPayDay on at each repayment, one month step apart.
 				local start = (loan.lastPayDay or now) - paid * (loan.duration / math.max(1, months))
-				owed = owed + loans.outstanding(loan.amount, months, paid)
-				extra = extra + loans.interestTopUp(loan.amount, months, paid, loan.percentage,
-					loans.owedYears(intervalYears, now, start, yearMs))
+				local years = loans.owedYears(intervalYears, now, start, yearMs)
+				-- Erosion runs on debt for the share of the interval it was owed, so a loan taken just before a
+				-- booking earns no whole interval of credit.
+				owed = owed + loans.outstanding(loan.amount, months, paid) * years / math.max(intervalYears, 1e-9)
+				extra = extra + loans.interestTopUp(loan.amount, months, paid, loan.percentage, years)
 			end
 		end
 		return owed, extra

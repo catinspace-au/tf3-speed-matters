@@ -57,12 +57,13 @@ end
 
 -- Balances every vehicle's costs by the player's options, after the base game applies its difficulty cost scales the
 -- same way (base/post_run_util.tl:54-81). Multiplying stacks with those scales and with other mods.
-local function balanceCosts(cfg)
+local function balanceCosts(cfg, allModParams)
 	if not cfg.vehicleCosts.enabled then
 		say("vehicle costs: off")
 		return
 	end
 	local modelCosts = load("model_costs")
+	cfg.vehicleCosts.difficulty = load("cost_formula").difficulty(allModParams and allModParams[""])
 	local carriers = {}
 	for _, name in ipairs({ "ROAD", "RAIL", "TRAM", "AIR", "WATER" }) do
 		local ok, value = pcall(function() return api.type.enum.Carrier[name] end)
@@ -89,7 +90,8 @@ local function balanceCosts(cfg)
 			end
 		end
 	end
-	say(("vehicle costs balanced: %d models, %d failed"):format(changed, failed))
+	local d = cfg.vehicleCosts.difficulty
+	say(("vehicle costs balanced: %d models, %d failed, difficulty %s/%s"):format(changed, failed, d.price, d.runningCosts))
 end
 
 function data()
@@ -101,7 +103,7 @@ function data()
 				say("settings write failed, game scripts fall back to config.lua: " .. tostring(cfg))
 				cfg = load("config")
 			end
-			local okCosts, errCosts = pcall(balanceCosts, cfg)
+			local okCosts, errCosts = pcall(balanceCosts, cfg, allModParams)
 			if not okCosts then
 				say("vehicle costs not balanced, base costs stand: " .. tostring(errCosts))
 			end

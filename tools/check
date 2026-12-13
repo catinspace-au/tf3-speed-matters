@@ -39,6 +39,13 @@ done < <(find mod/content -type f \( -name '*.lua' -o -name '*.tl' \))
 [[ $missing -eq 0 ]] || exit 1
 echo "manifest: all content files listed"
 
+# mod.json's options are generated from options.lua and config.lua, so an edit to either needs tools/gen_params.py.
+if command -v luajit >/dev/null 2>&1; then
+    luajit tools/params_json.lua | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin) != json.load(open("mod/mod.json"))["params"])' \
+        || { echo "mod.json params are stale: run uv run tools/gen_params.py" >&2; exit 1; }
+    echo "params: match options.lua"
+fi
+
 # Fleet Manager carries the same cost formula, so the two copies must match. Skipped where its repo isn't beside this one.
 fm="${FLEET_MANAGER:-../tf3-fleet-manager}"
 if [[ -d "$fm/mod/content/fleet_manager" ]] && command -v luajit >/dev/null 2>&1; then

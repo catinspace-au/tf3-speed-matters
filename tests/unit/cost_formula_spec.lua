@@ -93,6 +93,22 @@ describe("cost formula balancing", function()
 		near(cf.balanced(tank, config.vehicleCosts).runningCosts * otherMod, shipped * otherMod * factors.runningCosts)
 	end)
 
+	it("keeps the full difficulty scale the base game applied first", function()
+		for level, d in pairs({ [1] = 0.5, [3] = 1, [5] = 1.5 }) do
+			local cfg = cfgWith({ difficulty = cf.difficulty({ ["advancedOptions.vehiclePurchaseCostScale"] = level,
+				["advancedOptions.vehicleMaintenanceScale"] = level }) })
+			local shipped = cf.balanced(tank, asShipped)
+			local scaled = vehicle("amo_f15_tank", "ROAD", 40, 40, 48, 1.5 * d, 1.25 * d, { "LIQUID" })
+			local factors = cf.multipliers(scaled, cfg)
+			near(cf.balanced(tank, config.vehicleCosts).price * d, shipped.price * d * factors.price)
+			near(cf.balanced(tank, config.vehicleCosts).runningCosts * d, shipped.runningCosts * d * factors.runningCosts)
+		end
+	end)
+
+	it("reads Normal when the base game's params are missing", function()
+		assert.are.same({ price = 1, runningCosts = 1 }, cf.difficulty(nil))
+	end)
+
 	it("makes a newer model cheaper when the era rate is on", function()
 		local cfg = cfgWith({ eraRate = 0.01 })
 		local old, new = vehicle("a", "ROAD", 70, 100, 30, 1, 1, {}, 1950), vehicle("b", "ROAD", 70, 100, 30, 1, 1, {}, 2000)

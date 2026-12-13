@@ -133,7 +133,7 @@ rating        = clamp((onTime - low) / (high - low), 0, 1)
 
 Then `floor(rating * 6)` bins it into six levels, VeryPoor to Excellent (`town_util.tl:983-985`). Growth reads those levels, never the raw value.
 
-`towns.script.tl:401-430` also handles `OnCalcTicketPrice` and keeps a per-town running average, `eventFactors.onTimeItemDelivery`, over max(50, recent volume) items. Nothing in the shipped scripts reads it, and the per-item reputation hit beside it is commented out (`town_util.tl:927-952`). Dead weight as of 2026-10.
+`towns.script.tl:401-430` also handles `OnCalcTicketPrice` and keeps a per-town running average, `eventFactors.onTimeItemDelivery`, over max(50, recent volume) items. Nothing in the shipped scripts reads it, and the per-item reputation hit beside it is commented out (`town_util.tl:927-952`). Dead weight in the shipped scripts.
 
 The towns script takes three events a mod can send (`towns.script.tl:45-53`, `296-375`):
 
@@ -205,4 +205,4 @@ Load-step probes, same dates:
 
 Day length disagrees between scripts: `cargotype.script.lua:3` uses `millisPerDay = 2000`, `base.zip!base/model_metadata_util.lua:503` uses `secondsPerDay = 4`.
 
-*Sources: the install's own archives and declarations, read 2026-10-20.*
+*Sources: the install's own archives and declarations.*
