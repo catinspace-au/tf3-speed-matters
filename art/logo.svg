@@ -14,16 +14,9 @@
     <clipPath id="cardClip">
       <rect x="1060" y="110" width="720" height="720" rx="48"/>
     </clipPath>
-    <radialGradient id="lensRed" cx="40%" cy="35%" r="70%">
-      <stop offset="0" stop-color="#ff8a6b"/>
-      <stop offset="0.5" stop-color="#d4304a"/>
-      <stop offset="1" stop-color="#3b0f2e"/>
-    </radialGradient>
-    <radialGradient id="lensBlue" cx="40%" cy="35%" r="70%">
-      <stop offset="0" stop-color="#9ab8ff"/>
-      <stop offset="0.5" stop-color="#5a3fc0"/>
-      <stop offset="1" stop-color="#140f3b"/>
-    </radialGradient>
+    <filter id="badgeShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
   </defs>
 
   <rect width="1920" height="1080" fill="url(#sky)"/>
@@ -102,7 +95,7 @@
   </g>
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="500" fill="#c9d6ee" font-size="40">
     <text x="144" y="698">Fast delivery pays and a modern</text>
-    <text x="144" y="750">fleet is worth having.</text>
+    <text x="144" y="750">fleet is worth it.</text>
   </g>
 
   <rect x="1070" y="140" width="720" height="720" rx="48" fill="#000" fill-opacity="0.45" filter="url(#soft)"/>
@@ -161,16 +154,6 @@
     </g>
   </g>
 
-  <g transform="translate(1810 985)">
-    <path d="M -58 -10 L -64 -66 L -26 -42 Q 0 -50 26 -42 L 64 -66 L 58 -10 Q 62 40 0 56 Q -62 40 -58 -10 Z"
-          fill="#8d93a6" stroke="#c6cbd8" stroke-width="3"/>
-    <line x1="-62" y1="-6" x2="62" y2="-6" stroke="#2b2d38" stroke-width="5"/>
-    <circle cx="-26" cy="-4" r="22" fill="url(#lensBlue)" stroke="#2b2d38" stroke-width="5"/>
-    <circle cx="26" cy="-4" r="22" fill="url(#lensRed)" stroke="#2b2d38" stroke-width="5"/>
-    <circle cx="-32" cy="-12" r="2" fill="#ffffff"/>
-    <circle cx="-20" cy="2" r="1.4" fill="#ffffff" fill-opacity="0.8"/>
-    <circle cx="20" cy="-12" r="1.6" fill="#ffffff" fill-opacity="0.8"/>
-    <circle cx="32" cy="4" r="2" fill="#ffffff"/>
-    <path d="M -6 24 L 6 24 L 0 31 Z" fill="#2b2d38"/>
-  </g>
+  <circle cx="1789" cy="957" r="95" fill="#000" fill-opacity="0.5" filter="url(#badgeShadow)"/>
+  <image href="cat-badge.png" x="1694" y="854" width="190" height="190"/>
 </svg>

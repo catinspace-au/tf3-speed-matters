@@ -45,28 +45,20 @@ def stars(seed: int = 7, count: int = 60) -> str:
     return "\n    ".join(dots)
 
 
-def badge(cx: int = 1810, cy: int = 985) -> str:
-    """Return the catinspace mark: a cat's head in nebula sunglasses, bottom right.
+def badge(size: int = 190, margin: int = 36) -> str:
+    """Return the catinspace mark, art/cat-badge.png, bottom right on a soft shadow.
 
     Args:
-        cx: Centre x of the head.
-        cy: Centre y of the head.
+        size: Diameter of the badge.
+        margin: Gap to the right and bottom edges.
 
     Returns:
         SVG for the mark.
     """
-    return f"""<g transform="translate({cx} {cy})">
-    <path d="M -58 -10 L -64 -66 L -26 -42 Q 0 -50 26 -42 L 64 -66 L 58 -10 Q 62 40 0 56 Q -62 40 -58 -10 Z"
-          fill="#8d93a6" stroke="#c6cbd8" stroke-width="3"/>
-    <line x1="-62" y1="-6" x2="62" y2="-6" stroke="#2b2d38" stroke-width="5"/>
-    <circle cx="-26" cy="-4" r="22" fill="url(#lensBlue)" stroke="#2b2d38" stroke-width="5"/>
-    <circle cx="26" cy="-4" r="22" fill="url(#lensRed)" stroke="#2b2d38" stroke-width="5"/>
-    <circle cx="-32" cy="-12" r="2" fill="#ffffff"/>
-    <circle cx="-20" cy="2" r="1.4" fill="#ffffff" fill-opacity="0.8"/>
-    <circle cx="20" cy="-12" r="1.6" fill="#ffffff" fill-opacity="0.8"/>
-    <circle cx="32" cy="4" r="2" fill="#ffffff"/>
-    <path d="M -6 24 L 6 24 L 0 31 Z" fill="#2b2d38"/>
-  </g>"""
+    x, y = WIDTH - size - margin, HEIGHT - size - margin
+    r = size / 2
+    return f"""<circle cx="{x + r:.0f}" cy="{y + r + 8:.0f}" r="{r:.0f}" fill="#000" fill-opacity="0.5" filter="url(#badgeShadow)"/>
+  <image href="cat-badge.png" x="{x}" y="{y}" width="{size}" height="{size}"/>"""
 
 
 def text_block(lines: list[str], x: int, top: float, step: float, size: int) -> str:
@@ -121,16 +113,9 @@ def frame(name: str, summary: str, card_art: str) -> str:
     <clipPath id="cardClip">
       <rect x="{CARD_X}" y="{CARD_Y}" width="{CARD_SIZE}" height="{CARD_SIZE}" rx="48"/>
     </clipPath>
-    <radialGradient id="lensRed" cx="40%" cy="35%" r="70%">
-      <stop offset="0" stop-color="#ff8a6b"/>
-      <stop offset="0.5" stop-color="#d4304a"/>
-      <stop offset="1" stop-color="#3b0f2e"/>
-    </radialGradient>
-    <radialGradient id="lensBlue" cx="40%" cy="35%" r="70%">
-      <stop offset="0" stop-color="#9ab8ff"/>
-      <stop offset="0.5" stop-color="#5a3fc0"/>
-      <stop offset="1" stop-color="#140f3b"/>
-    </radialGradient>
+    <filter id="badgeShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
   </defs>
 
   <rect width="{WIDTH}" height="{HEIGHT}" fill="url(#sky)"/>
