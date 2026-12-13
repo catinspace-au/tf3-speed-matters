@@ -38,3 +38,15 @@ while IFS= read -r f; do
 done < <(find mod/content -type f \( -name '*.lua' -o -name '*.tl' \))
 [[ $missing -eq 0 ]] || exit 1
 echo "manifest: all content files listed"
+
+# Fleet Manager carries the same cost formula, so the two copies must match. Skipped where its repo isn't beside this one.
+fm="${FLEET_MANAGER:-../tf3-fleet-manager}"
+if [[ -d "$fm/mod/content/fleet_manager" ]] && command -v luajit >/dev/null 2>&1; then
+    for f in cost_formula.lua model_costs.lua; do
+        cmp -s "mod/content/speed_matters/$f" "$fm/mod/content/fleet_manager/$f" || { echo "SHARED FILE DIFFERS from Fleet Manager: $f" >&2; exit 1; }
+    done
+    luajit tools/shared_costs.lua "$fm" || { echo "SHARED DEFAULTS DIFFER from Fleet Manager's cost_config.lua" >&2; exit 1; }
+    echo "shared costs: match Fleet Manager"
+else
+    echo "shared costs: SKIPPED, no Fleet Manager repo at $fm"
+fi

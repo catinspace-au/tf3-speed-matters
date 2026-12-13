@@ -1,10 +1,18 @@
 -- Applies the shared cost formula to one model, as factors on whatever the model already costs.
 -- `data` is a model from api.res.modelRep in postRunFn, or a plain .mdl table. Arrays are walked by index because
 -- the modelRep metadata is userdata, which ipairs can't read.
+-- Speed Matters and Fleet Manager carry identical copies, so it loads from whichever mod is there.
+local PATHS = {
+	"catinspace_speed_matters_1::/speed_matters/%s.lua",
+	"catinspace_fleet_manager_1::/fleet_manager/%s.lua",
+}
+
 local function load(name)
-	local ok, module = pcall(require, "catinspace_speed_matters_1::/speed_matters/" .. name .. ".lua")
-	if ok and type(module) == "table" then
-		return module
+	for _, path in ipairs(PATHS) do
+		local ok, module = pcall(require, path:format(name))
+		if ok and type(module) == "table" then
+			return module
+		end
 	end
 	return require("speed_matters." .. name)
 end

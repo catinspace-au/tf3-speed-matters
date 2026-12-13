@@ -417,7 +417,7 @@ rate   = ratePerYear                                         -- flat
 
 ## Vehicle costs
 
-One formula sets what every vehicle costs to buy and run, from what it can do, base and modded alike. `cost_formula.lua` is meant to be one module that both Speed Matters and Fleet Manager carry, applied once whichever are loaded, so both balance base costs the same way. Only Speed Matters carries it so far.
+One formula sets what every vehicle costs to buy and run, from what it can do, base and modded alike. `cost_formula.lua` is meant to be one module that both Speed Matters and Fleet Manager carry, applied once whichever are loaded, so both balance base costs the same way. "With Fleet Manager" has how.
 
 The base game already prices on capability. Running cost $R$ is average speed $v$ times capacity times a constant, and price $P$ is six years of it. So speed and capacity cancel, and the yearly cost per unit carried comes down to
 
@@ -498,7 +498,9 @@ Fleet Manager does fuel, ageing and maintenance. Each mod works alone on the bas
 | Inflation and cash erosion | Speed Matters | base game | Speed Matters |
 | Journal lines | `OTHER` | fuel and `MAINTENANCE` | each its own |
 
-Two rules keep it safe in any load order. Any value both mods touch is multiplied, never set, so the order doesn't matter. And each mod is to find the other through `allModParams`, never by assuming, so a missing partner just means base-game behaviour. That detection isn't built yet (P9), and neither is Fleet Manager's copy of the formula. Until both land, Speed Matters applies the formula whenever vehicle costs are on. The shared file will be synced by hand like `reference/tf3`.
+Two rules keep it safe in any load order. Any value both mods touch is multiplied, never set, so the order doesn't matter. And the formula runs once. Speed Matters applies it whenever vehicle costs are on. Fleet Manager looks for `catinspace_speed_matters_1` in `allModParams` and stands down when it's there, so with both loaded the Speed Matters option decides.
+
+Both mods carry `cost_formula.lua` and `model_costs.lua` as identical copies, synced by hand like `reference/tf3`. Fleet Manager keeps the defaults in `cost_config.lua`. `tools/check` fails when either file or any default differs from the Fleet Manager repo beside this one.
 
 The catch is double charging. Base running cost has no energy term, but players read it as "the cost of running the thing", fuel included. With both loaded, the formula's running cost probably wants its energy share taken out, since Fleet Manager charges fuel separately. That's a balance call for the cost statistics.
 
