@@ -80,7 +80,7 @@ function delivery.stopAllowance(n, perStop, saturation)
 	return perStop * saturation * (1 - math.exp(-n / saturation))
 end
 
--- r, elapsed over expected, with the allowance for `stops` passed on the way (nil when unknown). nil when there's
+-- r, elapsed over expected plus the allowance for `stops` passed on the way (none when unknown). nil when there's
 -- no expected time.
 function delivery.ratio(elapsed, distance, carrier, referenceTopSpeed, cfg, base, stops)
 	local expected = delivery.expectedTime(distance, carrier, referenceTopSpeed, cfg, base)

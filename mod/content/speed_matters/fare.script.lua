@@ -1,5 +1,5 @@
 -- Prices every delivery on how long it took against the expected norm. The maths lives in fare.lua and
--- reference_speed.lua. This file only reads the game, and pays the base fare if any read fails.
+-- reference_speed.lua. This file reads the game, applies the result, and pays the base fare if any read fails.
 local MOD_ID = "catinspace_speed_matters_1"
 local TAG = "[SpeedMatters] "
 
@@ -373,8 +373,6 @@ local function flushLedger(state, c)
 	end
 end
 
--- Each leg's pickup position and the last leg's vehicle position at the drop, in metres, with the straight-line
--- distance of each leg, to settle what distance a multi-leg delivery is paid on. Logged lines only.
 -- Each leg the cargo rode as { carrier, referenceTopSpeed, share }, its share from the pickup positions and the
 -- last vehicle's position at the drop. nil when a leg's carrier is unknown, so the caller prices on the last leg.
 local function tripLegs(cargo, wanted, at)
@@ -398,6 +396,7 @@ local function tripLegs(cargo, wanted, at)
 	return legs
 end
 
+-- Pickup points and the drop, each leg's metres and the crow-flies metres, for a logged line.
 local function legPositions(cargo)
 	local ok, text = pcall(function()
 		local points, parts = {}, {}
@@ -422,7 +421,7 @@ local function legPositions(cargo)
 	return ok and text or (" pts=? " .. tostring(text))
 end
 
--- Timing fields for a logged cargo line, to settle how a delivery through a warehouse is clocked. Logged lines only.
+-- Timing fields for a logged cargo line.
 local function cargoProbe(p)
 	local ct = api.type.ComponentType
 	local cargo = api.engine.getComponent(p.simEntity, ct.SIM_CARGO)
@@ -492,7 +491,7 @@ local function priceItem(id, p, c)
 				townNote = (" town=%s g=%.3f"):format(tostring(town), delivered.g)
 			end
 		end
-		-- stockListEntity -1 is likely a transfer leg (reference/tf3/payment.md), whose elapsed may span every leg.
+		-- The base handlers skip a stockListEntity of -1. What it marks is open (reference/tf3/payment.md).
 		local leg = (p.stockListEntity or 0) < 0 and " stock=-1" or ""
 		-- The event's vehicleEntity can be a wagon, so the ledger credits the vehicle the cargo's last leg rode.
 		local vehicle = legs ~= nil and #legs > 0 and legs[#legs].vehicle or p.vehicleEntity

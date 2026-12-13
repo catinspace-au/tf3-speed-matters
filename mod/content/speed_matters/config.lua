@@ -2,15 +2,14 @@
 return {
 	delivery = {
 		enabled = true,
-		-- The multiplier is raised to this power: 0 is the base game, 1 as designed, above 1 sharper.
+		-- The multiplier is raised to this power: 0 is the base game, 1 full strength, above 1 sharper.
 		strength = 1,
-		-- Crow-flies distance over route length, on top of the base game's average-speed curve.
-		-- Starting guess, to be tuned in play.
+		-- Crow-flies distance over route length, on top of the base game's average-speed curve. Starting guess.
 		realism = 0.75,
 		-- Each carrier's realism over the road and rail figure: planes fly near straight, ships go round coasts.
-		-- Starting guesses, to be tuned in play.
+		-- Starting guesses.
 		carrierRealism = { AIR = 1.25, WATER = 0.8 },
-		-- Accepted time for intermediate stops, in game seconds: about perStopSeconds each, topping out at
+		-- Accepted time for intermediate stops: about perStopSeconds each, topping out at
 		-- perStopSeconds * saturationStops. Road and tram sit near the measured median bus dwell, 14.4 s.
 		-- Rail, water and air are starting guesses. Air allows for a hub on the way.
 		stops = {

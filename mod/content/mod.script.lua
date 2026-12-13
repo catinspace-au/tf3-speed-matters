@@ -40,7 +40,7 @@ function data()
 		-- Fires once per loader thread, not once per load (reference/tf3/mod-api.md, Traps).
 		runFn = function(_captureParams, _runSettings)
 			say("runFn fired, version " .. buildId())
-			-- Finds the GUI Lua states, where the town window works out its rating.
+			-- Logs whether this Lua state has the GUI and can load town_util, which the town window needs.
 			local gui = type(api) == "table" and type(api.gui) or "nil"
 			local townUtil = "skipped"
 			if gui == "table" then

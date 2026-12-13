@@ -44,9 +44,11 @@ local function loansFollowInflation()
 	return c.erosion.enabled and c.loans.enabled and not loansBroken
 end
 
--- Principal still owed on the mod-priced loans the base loan script holds, each weighted by the share of
--- `intervalYears` it was owed for, and their interest top-up for that share. Base-priced loans keep the base game's terms. Unreadable state counts as no debt and no top-up.
 local loansWarned = false
+
+-- Principal still owed on the mod-priced loans the base loan script holds, each weighted by the share of
+-- `intervalYears` it was owed for, and their interest top-up for that share. Base-priced loans keep the base
+-- game's terms. Unreadable state counts as no debt and no top-up.
 loanBook = function(intervalYears)
 	local ok, debt, topUp = pcall(function()
 		local entity = api.engine.system.gameScriptSystem.getEntityForGameScript(LOAN_SCRIPT)

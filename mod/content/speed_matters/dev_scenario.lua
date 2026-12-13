@@ -642,14 +642,14 @@ function scenario.start(name)
 		end },
 	}
 	-- Road: two bus terminals, a road depot, all joined by streets at a junction X, a line between the terminals and a
-	-- bus on it. Road depots join (road1). Street stops don't script: an edge object in a street proposal builds
-	-- nothing (road2-6) and the stop's .con alone is "Empty Construction" (road7). So the stops are modular terminals,
-	-- built as a road depot replaced by the terminal, the way the rail station builds.
+	-- bus on it. Road depots join. Street stops don't script: an edge object in a street proposal builds nothing and
+	-- the stop's .con alone is "Empty Construction". So the stops are modular terminals, built as a road depot
+	-- replaced by the terminal, the way the rail station builds.
 	local ROAD_DEPOT = "::/depots/road/road_depot/road_depot.con"
 	local TERMINAL = "::/stations/street/modular_street_station/modular_terminal.con"
-	-- Built straight from its file a terminal makes no proposal data (road16), so it replaces a road depot. That leaves a
+	-- Built straight from its file a terminal makes no proposal data, so it replaces a road depot. That leaves a
 	-- two-node street stub where a played save's terminal has one frozen node, and a line between two of them has no
-	-- path (road9-16).
+	-- path.
 	local function terminal(key, x, y, degrees)
 		return function(next)
 			return construction(ROAD_DEPOT, x, y, function(placeholder)
@@ -689,8 +689,8 @@ function scenario.start(name)
 		end
 	end
 	-- A construction's real street entrance: of the nodes free within its own frozen edges, the one farthest from where
-	-- it was placed. A nearer one is inside the building, and a street joined there kills the game (AreAllNodesEmpty,
-	-- road8, and probably the rail depot crashes too).
+	-- it was placed. A nearer one is inside the building, and a street joined there kills the game (AreAllNodesEmpty),
+	-- as a track joined to the rail depot's end does.
 	local function streetEndNear(entity, _x, _y)
 		local at = entity and found.placedAt and found.placedAt[entity]
 		local best
@@ -703,7 +703,7 @@ function scenario.start(name)
 		return best
 	end
 	-- Every street runs straight out of an entrance and meets the others square on: a junction turned back past about
-	-- 90 degrees gets no lane connection, so the line had no path (road12-14). A faces south, B is turned to face north
+	-- 90 degrees gets no lane connection, so the line has no path. A faces south, B is turned to face north
 	-- on the same line, and the depot is turned to face west into a T at X.
 	local X = { 0, -200 }
 	local DEPOT_AT = { 135, -200 }

@@ -27,7 +27,7 @@ It's a side project from someone who already works into the evenings, so it's bu
 
 ## Status
 
-Early. Everything runs in the game -- fares on delivery time, the expected norm, the town score, cash erosion and the vehicle cost formula. The numbers are starting guesses, tuned as it gets played.
+Early. Fares on delivery time, the expected norm, the town score, cash erosion, loan rates and the vehicle cost formula all run in the game. The bonus and penalty cards in the vehicle, line and game bar windows haven't been checked in game yet, and the town window still shows the base game's Delivery rating. The numbers are starting guesses, tuned as it gets played.
 
 ## Works with Fleet Manager
 
